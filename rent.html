@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>House Expense Report</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  /* Made for people who aren't used to forms: one question per screen, big
+     buttons, plain words. Telegram passes its own colours in. */
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, #f1f2f6);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
+    --text: var(--tg-theme-text-color, #1c1c1e);
+    --hint: var(--tg-theme-hint-color, #6e6e74);
+    --accent: var(--tg-theme-button-color, #2f7cf6);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --line: color-mix(in srgb, var(--hint) 30%, transparent);
+    --error: var(--tg-theme-destructive-text-color, #e5484d);
+    --owe: #d9480f; --ok: #2b8a3e; --credit: #1c7ed6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.tg) { --bg: #111113; --card: #1d1d20; --text: #f2f2f4; --hint: #9a9aa0; --accent: #4c8dff; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 14px 16px 130px; }
+  .steps { display: flex; gap: 6px; margin: 4px 0 6px; }
+  .steps i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+  .steps i.on { background: var(--accent); }
+  .stepword { color: var(--hint); font-size: 15px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 6px 0 4px; }
+  .help { color: var(--hint); font-size: 16px; margin: 0 0 14px; }
+  .card { background: var(--card); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; border: 2px solid transparent; }
+  .card.bad { border-color: var(--error); }
+  .name { font-size: 19px; font-weight: 600; }
+  .small { font-size: 15px; color: var(--hint); }
+  input[type=text], textarea, select {
+    width: 100%; font: inherit; font-size: 19px; color: var(--text); background: var(--bg);
+    border: 2px solid transparent; border-radius: 12px; padding: 12px 14px; outline: none;
+    -webkit-appearance: none; appearance: none; min-height: 54px; }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  input.bad { border-color: var(--error); }
+  textarea { min-height: 90px; font-size: 17px; }
+  .money { position: relative; }
+  .money span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--hint); font-size: 19px; pointer-events: none; }
+  .money input { padding-left: 30px; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row .grow { flex: 1; min-width: 0; }
+  .big { display: block; width: 100%; min-height: 58px; margin-top: 10px; border-radius: 14px; border: 2px solid var(--line);
+         background: var(--card); color: var(--text); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer;
+         text-align: left; padding: 10px 16px; }
+  .big[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+  .big.paid[aria-pressed=true] { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--card)); }
+  .big.none[aria-pressed=true] { border-color: var(--owe); background: color-mix(in srgb, var(--owe) 10%, var(--card)); }
+  .big small { display: block; font-weight: 400; font-size: 15px; color: var(--hint); }
+  .add { text-align: center; color: var(--accent); border-style: dashed; }
+  .link { background: none; border: 0; color: var(--accent); font: inherit; font-size: 16px; padding: 10px 0; cursor: pointer; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile { min-height: 76px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--text);
+          font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+  .tile span { display: block; font-size: 26px; }
+  .tile[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+  .owebox { border-radius: 12px; padding: 10px 12px; margin-top: 8px; font-size: 16px; }
+  .owebox.owe { background: color-mix(in srgb, var(--owe) 12%, transparent); color: var(--owe); }
+  .owebox.credit { background: color-mix(in srgb, var(--credit) 12%, transparent); color: var(--credit); }
+  .owebox.ok { background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok); }
+  .due { font-size: 22px; font-weight: 700; margin: 6px 0 2px; }
+  details.more { border-top: 1px solid var(--line); margin-top: 12px; }
+  details.more summary { color: var(--accent); font-size: 16px; padding: 12px 0 4px; cursor: pointer; }
+  .more label { display: block; font-size: 15px; font-weight: 600; margin: 10px 0 4px; }
+  .check { display: flex; gap: 10px; align-items: center; font-size: 17px; padding: 8px 0; }
+  .check input { width: 26px; height: 26px; accent-color: var(--accent); flex: none; }
+  .team { border: 2px dashed var(--line); border-radius: 12px; padding: 4px 12px 12px; margin-top: 12px; }
+  .sum div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 18px; }
+  .sum .total { font-weight: 700; font-size: 21px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; }
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); padding: 10px 16px 16px; }
+  .nav div { max-width: 528px; margin: 0 auto; display: flex; gap: 10px; }
+  .nav button { min-height: 56px; border-radius: 14px; border: 0; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+  #next { flex: 1; background: var(--accent); color: var(--accent-text); }
+  #prev { width: 110px; background: var(--card); color: var(--text); }
+  .tg .nav { display: none !important; }    /* Telegram shows its own big button and a back arrow */
+  .center { text-align: center; padding: 70px 20px; }
+  .center .icon { font-size: 60px; }
+  pre { text-align: left; white-space: pre-wrap; background: var(--card); padding: 12px; border-radius: 10px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="center" id="loading"><div class="icon">🧾</div><p class="help">Opening your house report…</p></div>
+<main id="form" style="display:none">
+  <div class="steps" id="steps"></div>
+  <div class="stepword" id="stepword"></div>
+  <div id="screen"></div>
+</main>
+<div class="nav" id="nav" style="display:none"><div><button id="prev" type="button">‹ Back</button><button id="next" type="button">Next ›</button></div></div>
+<div class="center" id="end" style="display:none"><div class="icon" id="end_icon">✅</div><h1 id="end_title"></h1>
+  <p class="help" id="end_text"></p><button class="big add" id="end_btn" type="button"></button><pre id="preview" style="display:none"></pre></div>
+
+<script>
+  const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.platform && Telegram.WebApp.platform !== "unknown"
+    ? Telegram.WebApp : null;
+  const params = new URLSearchParams(location.search);
+  const API = params.get("bot") === "test"
+    ? "https://168-138-12-126.sslip.io/test/form" : "https://168-138-12-126.sslip.io/live/form";
+  const live = !!(tg && tg.initData);
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  if (tg) { document.documentElement.classList.add("tg"); tg.ready(); tg.expand(); }
+
+  // ---------- money, in cents ----------
+  const cents = (v) => {
+    const t = String(v == null ? "" : v).replace(/[\s$,]/g, "");
+    if (!t) return 0;
+    if (!/^\d{0,7}(\.\d{0,2})?$/.test(t)) return NaN;
+    return Math.round(parseFloat(t || "0") * 100);
+  };
+  const money = (c) => (c < 0 ? "-" : "") + "$" + (Math.abs(c) / 100).toLocaleString("en-AU",
+    { minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0, maximumFractionDigits: 2 });
+  const plain = (c) => (c ? (c % 100 ? (c / 100).toFixed(2) : String(c / 100)) : "");
+  const split = (total, n) => Array.from({ length: n }, (_, i) => Math.floor(total / n) + (i < total % n ? 1 : 0));
+
+  const BILL_ICONS = { electricity: "⚡", gas: "🔥", hot_water: "🚿", internet: "🌐", water: "💧" };
+  const EXTRA = ["other"];
+  const HOW = { bond: "Taken from their bond", forgiven: "Forgiven" };
+  const BOND_FIELDS = ["rtba_amount", "rtba_paid", "fam_amount", "fam_paid", "fam_used"];
+  const BOND_ICONS = { rtba: "🏠", fam: "🙏" };
+  const STEPS = ["people", "rent", "bills", "paid", "bonds", "check"];
+  let S = null, step = 0, people = [], bills = {}, billsOn = {}, evenSplit = true, bankPhoto = "", noBonds = new Set();
+  let custom = [], adding = false;      // the house's own bills: [{name, total, on}]
+
+  // ---------- talking to the bot ----------
+  async function call(body) {
+    if (!live) return demo(body);
+    try {
+      const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" },
+                                   body: JSON.stringify({ initData: tg.initData, rent: body }) });
+      return await r.json();
+    } catch (e) {
+      return { ok: false, text: "No internet connection. Please check your internet and try again." };
+    }
+  }
+
+  async function load(house_id, month) {
+    show("loading");
+    const r = await call({ action: "load", house_id, month });
+    if (!r.ok) { end("😕", "Can't open the report", r.text, null); return; }
+    S = r;
+    people = r.people.map((p) => {
+      const person = { name: p.name, was: p.was || "", prev: p.prev || 0, moved_out: !!p.moved_out,
+        left: !!p.moved_out && !!r.sent_at, shares: !p.moved_out, note: p.note || "",
+        v: Object.fromEntries(r.items.map((it) => [it.key, plain(p[it.key] || 0)])),
+        bond_refund: plain(p.bond_refund || 0), settled: plain(p.settled || 0), settled_how: p.settled_how || "",
+        custom: Object.fromEntries(Object.entries(p.custom || {}).map(([k, c]) => [k, plain(c)])),
+        pay: "", some: "", useBond: !!p.fam_used,
+        // bonds: set once, paid in one go or in parts; "before" comes from the bot
+        b: Object.fromEntries(BOND_FIELDS.map((k) => [k, plain(p[k] || 0)])),
+        // "before" here leaves out what the form itself says was paid before set-up (…_earlier)
+        before: { rtba: (p.rtba_before || 0) - (p.rtba_earlier || 0), fam: (p.fam_before || 0) - (p.fam_earlier || 0) },
+        held: (p.fam_held_before || 0) - (p.fam_earlier || 0),
+        hasAmount: { rtba: !!p.rtba_amount, fam: !!p.fam_amount }, none: { rtba: !!p.rtba_none, fam: !!p.fam_none },
+        isNew: { rtba: p.rtba_new !== undefined ? !!p.rtba_new : !p.rtba_amount, fam: p.fam_new !== undefined ? !!p.fam_new : !p.fam_amount },
+        already: Object.fromEntries(["rtba", "fam"].map((k) => [k, !p[k + "_earlier"] ? "" : p[k + "_earlier"] === p[k + "_amount"] ? "all" : "some"])) };
+      ["rtba", "fam"].forEach((k) => { person.b[k + "_earlier"] = plain(p[k + "_earlier"] || 0); });
+      if (r.sent_at && p.paid != null) {        // sent before: show what was chosen then
+        const o = owed(person);
+        person.pay = p.paid === 0 ? "none" : p.paid === Math.max(o.due - o.settled, 0) ? "all" : "some";
+        person.some = person.pay === "some" ? plain(p.paid) : "";
+      }
+      return person;
+    });
+    bills = Object.fromEntries(r.bill_items.map((b) => [b, plain(r.bills[b] || 0)]));
+    billsOn = Object.fromEntries(r.bill_items.map((b) => [b, !!r.bills[b]]));
+    custom = (r.custom_bills || []).map((b) => ({ name: b.name, total: plain(b.total), on: !!b.total }));
+    adding = false; bankPhoto = ""; noBonds = new Set(r.no_bonds || []);
+    if (r.sent_at) people.forEach((p) => { p.shares = billSum(p) > 0 || !(Object.keys(r.bills).length || custom.some((b) => b.on)); });
+    evenSplit = true;
+    S.note = r.note || "";
+    step = 0;
+    show("form");
+    draw();
+  }
+
+  function show(which) {
+    ["loading", "form", "end"].forEach((id) => { $(id).style.display = id === which ? "block" : "none"; });
+    $("nav").style.display = which === "form" ? "block" : "none";
+    if (tg) { which === "form" ? tg.MainButton.show() : tg.MainButton.hide(); if (which !== "form") tg.BackButton.hide(); }
+  }
+
+  // ---------- what each person owes ----------
+  const label = (k) => S.items.find((i) => i.key === k).label;
+  const billSum = (p) => S.bill_items.reduce((s, b) => s + (cents(p.v[b]) || 0), 0)
+    + custom.reduce((s, b) => s + (cents(p.custom[b.name]) || 0), 0);
+  function owed(p) {
+    const items = S.items.reduce((s, it) => s + (cents(p.v[it.key]) || 0), 0)
+      + custom.reduce((s, b) => s + (cents(p.custom[b.name]) || 0), 0);
+    const settled = S.team ? (cents(p.settled) || 0) : 0;
+    const due = items + p.prev;
+    const paid = p.pay === "all" ? Math.max(due - settled, 0) : p.pay === "some" ? (cents(p.some) || 0) : 0;
+    const used = cents(p.b.fam_used) || 0;
+    return { due, settled, paid, used, toPay: Math.max(due - settled, 0), unpaid: Math.max(due - paid - settled, 0),
+             owing: due - paid - settled - used };
+  }
+  // ---------- bonds ----------
+  // Setting a bond up for the first time: what they'd paid before ("already paid in full", or some)
+  const off = (p, k) => p.none[k] || noBonds.has(k);      // no bond for them, or the house doesn't use it
+  const earlierOf = (p, k) => !p.isNew[k] || off(p, k) ? 0 : p.already[k] === "all" ? (cents(p.b[k + "_amount"]) || 0)
+    : p.already[k] === "some" ? (cents(p.b[k + "_earlier"]) || 0) : 0;
+  const bondLeft = (p, k) => Math.max((cents(p.b[k + "_amount"]) || 0) - p.before[k] - earlierOf(p, k), 0);   // before this month
+  const heldBase = (p) => p.held + earlierOf(p, "fam");
+  const heldNow = (p) => heldBase(p) + (cents(p.b.fam_paid) || 0) - (cents(p.b.fam_used) || 0) - (cents(p.bond_refund) || 0);
+  const bankNeeded = () => people.some((p) => heldNow(p) > 0 || cents(p.b.fam_paid) || cents(p.b.fam_used) || cents(p.bond_refund));
+  function shareBills() {
+    if (!evenSplit) return;
+    const sharing = people.filter((p) => p.shares);
+    S.bill_items.forEach((b) => {
+      const total = billsOn[b] ? cents(bills[b]) : 0;
+      people.forEach((p) => { p.v[b] = ""; });
+      if (!total || isNaN(total) || !sharing.length) return;
+      split(total, sharing.length).forEach((c, n) => { sharing[n].v[b] = plain(c); });
+    });
+    custom.forEach((b) => {
+      const total = b.on ? cents(b.total) : 0;
+      people.forEach((p) => { delete p.custom[b.name]; });
+      if (!total || isNaN(total) || !sharing.length) return;
+      split(total, sharing.length).forEach((c, n) => { sharing[n].custom[b.name] = plain(c); });
+    });
+  }
+
+  // ---------- the screens ----------
+  function draw() {
+    $("steps").innerHTML = STEPS.map((_, i) => `<i class="${i <= step ? "on" : ""}"></i>`).join("");
+    const house = S.houses.find((h) => h.id === S.house_id), month = S.months.find((m) => m.key === S.month);
+    $("stepword").textContent = `Step ${step + 1} of ${STEPS.length} · ${house.name} · ${month.label}`;
+    $("screen").innerHTML = SCREENS[STEPS[step]]();
+    const last = step === STEPS.length - 1;
+    $("next").textContent = last ? "Send report ✓" : "Next ›";
+    $("prev").style.visibility = step ? "visible" : "hidden";
+    if (tg) {
+      tg.MainButton.setText(last ? "SEND REPORT" : "NEXT");
+      step ? tg.BackButton.show() : tg.BackButton.hide();
+    }
+    refresh();
+    window.scrollTo(0, 0);
+  }
+
+  const SCREENS = {
+    people() {
+      const pickHouse = S.houses.length > 1 ? `<div class="card"><div class="small">Which house?</div>
+        <select id="house">${S.houses.map((h) => `<option value="${h.id}"${h.id === S.house_id ? " selected" : ""}>${esc(h.name)}${h.zone ? " – " + esc(h.zone) : ""}</option>`).join("")}</select></div>` : "";
+      const otherMonth = S.months.find((m) => m.key !== S.month);
+      const sent = S.sent_at ? `<div class="owebox ok" style="margin-bottom:12px">✅ You already sent this on ${esc(S.sent_at)}. You can change it and send it again.</div>` : "";
+      return `<h1>Who lived in the house this month?</h1>
+        <p class="help">${S.first_report ? "Add everyone who lives in the house. Next month their names will already be here." : "These are the people from last month. Add anyone new, and tick anyone who moved out."}</p>
+        ${pickHouse}${sent}
+        ${people.map((p, i) => `<div class="card"><div class="row">
+            <input class="grow" type="text" maxlength="40" data-i="${i}" data-k="name" value="${esc(p.name)}" placeholder="Type their name">
+            <button class="link" type="button" data-remove="${i}" style="color:var(--error)">Remove</button></div>
+            ${p.moved_out && !p.left ? `<div class="owebox owe">🚪 Moved out, but still owes money. Keep them here until they pay.</div>` :
+              `<label class="check"><input type="checkbox" data-left="${i}"${p.left ? " checked" : ""}> Moved out this month</label>`}
+          </div>`).join("")}
+        <button class="big add" type="button" id="addp">＋ Add a person</button>
+        ${otherMonth ? `<button class="link" type="button" data-month="${otherMonth.key}">Send the ${esc(otherMonth.label)} report instead ›</button>` : ""}`;
+    },
+    rent() {
+      return `<h1>How much rent does each person pay this month?</h1>
+        <p class="help">${S.first_report ? "Type each person's rent for the month." : "It's the same as last month. Only change it if it's different."}</p>
+        ${people.map((p, i) => `<div class="card"><div class="row"><div class="grow name">${esc(p.name)}</div>
+          <div class="money" style="width:150px"><span>$</span><input type="text" inputmode="decimal" data-i="${i}" data-k="v.rent" value="${esc(p.v.rent)}" placeholder="0"></div></div>
+          ${p.moved_out && !p.left ? '<div class="small">Moved out, so usually no rent</div>' : ""}</div>`).join("")}`;
+    },
+    bills() {
+      const on = S.bill_items.filter((b) => billsOn[b]);
+      const customOn = custom.map((b, n) => [b, n]).filter(([b]) => b.on);
+      const any = on.length || customOn.length;
+      return `<h1>Did the house pay any bills this month?</h1>
+        <p class="help">Tap each bill, then type the total amount. It gets shared out between everyone.</p>
+        <div class="tiles">${S.bill_items.map((b) => `<button class="tile" type="button" data-bill="${b}" aria-pressed="${!!billsOn[b]}"><span>${BILL_ICONS[b] || "🧾"}</span>${esc(label(b))}</button>`).join("")}
+          ${custom.map((b, n) => `<button class="tile" type="button" data-cbill="${n}" aria-pressed="${b.on}"><span>🧾</span>${esc(b.name)}</button>`).join("")}
+          ${adding ? "" : `<button class="tile add" type="button" id="addbill"><span>＋</span>Add another bill</button>`}</div>
+        ${adding ? `<div class="card" style="margin-top:12px"><div class="name">What is the bill called?</div>
+          <input type="text" id="newbill" maxlength="30" placeholder="e.g. Cleaning, Netflix, Bin hire" style="margin-top:8px">
+          <div class="row" style="margin-top:4px"><button class="big add" type="button" id="savebill" style="flex:1">Add this bill</button>
+          <button class="link" type="button" id="cancelbill" style="padding:0 10px">Cancel</button></div>
+          <div class="small" style="margin-top:6px">It will be here again next month, so you only add it once.</div></div>` : ""}
+        ${on.map((b) => `<div class="card" style="margin-top:12px"><div class="row"><div class="grow name">${BILL_ICONS[b]} ${esc(label(b))}</div>
+          <div class="money" style="width:150px"><span>$</span><input type="text" inputmode="decimal" data-billamt="${b}" value="${esc(bills[b])}" placeholder="Total"></div></div></div>`).join("")}
+        ${customOn.map(([b, n]) => `<div class="card" style="margin-top:12px"><div class="row"><div class="grow name">🧾 ${esc(b.name)}</div>
+          <div class="money" style="width:150px"><span>$</span><input type="text" inputmode="decimal" data-camt="${n}" value="${esc(b.total)}" placeholder="Total"></div></div>
+          <button class="link" type="button" data-cremove="${n}" style="color:var(--error);padding-bottom:0">Delete this bill for good</button></div>`).join("")}
+        ${!any ? `<div class="owebox ok" style="margin-top:14px">No bills this month? That's fine. Just tap Next.</div>` :
+          `<div class="card" style="margin-top:12px"><div class="small">Who shares the bills?</div>
+            ${people.map((p, i) => `<label class="check"><input type="checkbox" data-share="${i}"${p.shares ? " checked" : ""}> <span class="grow">${esc(p.name)}</span> <b id="share_${i}"></b></label>`).join("")}
+            ${evenSplit ? `<button class="link" type="button" id="uneven">Someone pays a different amount ›</button>` :
+              `<div class="small" style="margin-top:8px">Type each person's share:</div>
+               ${people.map((p, i) => `<div style="margin-top:10px"><b>${esc(p.name)}</b>${on.map((b) => `<div class="row" style="margin-top:6px"><div class="grow small">${esc(label(b))}</div>
+                 <div class="money" style="width:130px"><span>$</span><input type="text" inputmode="decimal" data-i="${i}" data-k="v.${b}" value="${esc(p.v[b])}" placeholder="0"></div></div>`).join("")}${customOn.map(([b, n]) => `<div class="row" style="margin-top:6px"><div class="grow small">${esc(b.name)}</div>
+                 <div class="money" style="width:130px"><span>$</span><input type="text" inputmode="decimal" data-i="${i}" data-k="c.${n}" value="${esc(p.custom[b.name] || "")}" placeholder="0"></div></div>`).join("")}</div>`).join("")}
+               <button class="link" type="button" id="even">Share it equally again ›</button>`}
+          </div>`}`;
+    },
+    paid() {
+      return `<h1>How much did each person pay?</h1>
+        <p class="help">Tap one answer for each person.</p>
+        ${people.map((p, i) => {
+          const o = owed(p);
+          return `<div class="card" id="card_${i}">
+            <div class="name">${esc(p.name)}</div>
+            <div class="due">Needs to pay ${money(o.toPay)}</div>
+            <div class="small" id="parts_${i}">${parts(p)}</div>
+            ${p.prev > 0 ? `<div class="owebox owe">🔴 Includes ${money(p.prev)} they still owed from before</div>` : ""}
+            <button class="big paid" type="button" data-pay="${i}" value="all" aria-pressed="${p.pay === "all"}">✅ Paid it all<small>${money(o.toPay)}</small></button>
+            <button class="big" type="button" data-pay="${i}" value="some" aria-pressed="${p.pay === "some"}">💵 Paid some of it</button>
+            ${p.pay === "some" ? `<div class="money" style="margin-top:10px"><span>$</span><input type="text" inputmode="decimal" data-i="${i}" data-k="some" value="${esc(p.some)}" placeholder="How much did they pay?"></div>` : ""}
+            <button class="big none" type="button" data-pay="${i}" value="none" aria-pressed="${p.pay === "none"}">❌ Didn't pay</button>
+            <div id="res_${i}"></div>
+            <details class="more"${p.note || EXTRA.some((k) => cents(p.v[k])) || cents(p.settled) ? " open" : ""}>
+              <summary>More options (other costs, note)</summary>
+              ${EXTRA.map((k) => `<label>${esc(label(k))}</label><div class="money"><span>$</span><input type="text" inputmode="decimal" data-i="${i}" data-k="v.${k}" value="${esc(p.v[k])}" placeholder="0"></div>`).join("")}
+              <label>Note</label><input type="text" maxlength="120" data-i="${i}" data-k="note" value="${esc(p.note)}" placeholder="e.g. will pay the rest on the 5th">
+              ${S.team ? `<div class="team"><label>🤝 Clear debt without a payment (housing team only)</label>
+                <div class="money"><span>$</span><input type="text" inputmode="decimal" data-i="${i}" data-k="settled" value="${esc(p.settled)}" placeholder="0"></div>
+                ${Object.entries(HOW).map(([k, l]) => `<button class="big" type="button" data-how="${i}" value="${k}" aria-pressed="${p.settled_how === k}">${l}</button>`).join("")}</div>` : ""}
+            </details>
+          </div>`;
+        }).join("")}`;
+    },
+    bonds() {
+      const bondRow = (p, i, k, name) => {
+        const amount = cents(p.b[k + "_amount"]) || 0, left = bondLeft(p, k);
+        if (p.none[k]) return `<div class="row" style="margin-top:12px"><div class="grow small">${BOND_ICONS[k]} No ${esc(name)} for them</div>
+          <button class="link" type="button" data-unnone="${i}" data-bond="${k}">Change</button></div>`;
+        const box = (field, hint) => `<div class="money" style="margin-top:8px"><span>$</span><input type="text" inputmode="decimal" data-i="${i}" data-k="b.${field}" data-had="${cents(p.b[field]) ? 1 : ""}" value="${esc(p.b[field])}" placeholder="${hint}"></div>`;
+        if (!p.hasAmount[k]) {       // not set yet: set it once
+          let more = "";
+          if (amount && p.isNew[k]) {
+            more = `<button class="big paid" type="button" data-already="${i}" data-bond="${k}" value="all" aria-pressed="${p.already[k] === "all"}">✅ Already paid in full</button>
+              <button class="big" type="button" data-already="${i}" data-bond="${k}" value="some" aria-pressed="${p.already[k] === "some"}">Not all paid yet</button>`;
+            if (p.already[k] === "some") {
+              more += `<div class="small" style="margin-top:10px">How much had they paid before this month? (empty if nothing)</div>${box(k + "_earlier", "Paid before")}
+                <div class="small" style="margin-top:8px">How much did they pay this month?</div>${box(k + "_paid", "Paid this month")}`;
+            }
+          } else if (amount) {
+            more = `<div class="small" style="margin-top:8px">How much of it did they pay this month?</div>${box(k + "_paid", "Paid this month")}`;
+          }
+          return `<div style="margin-top:12px"><b>${BOND_ICONS[k]} ${esc(name)}</b>
+            <div class="small">How much is their bond?</div>${box(k + "_amount", "Bond amount")}
+            ${amount ? "" : `<button class="big" type="button" data-none="${i}" data-bond="${k}">No bond for them</button>`}${more}</div>`;
+        }
+        if (!left) return `<div class="owebox ok">${BOND_ICONS[k]} ${esc(name)} ${money(amount)}: all paid ✓</div>`;
+        return `<div style="margin-top:12px"><b>${BOND_ICONS[k]} ${esc(name)} ${money(amount)}</b>
+          <div class="small">${money(left)} still to pay. How much did they pay this month?</div>${box(k + "_paid", "0 if nothing")}</div>`;
+      };
+      const photo = !bankNeeded() ? "" : `<div class="card" id="bankcard"><div class="name">🏦 Bank screenshot</div>
+        <p class="small">The spiritual bond money must stay in the bank. Take a screenshot of the house bank account
+          showing the balance, and add it here. The housing team checks it.</p>
+        ${bankPhoto ? `<img src="${bankPhoto}" alt="" style="width:100%;border-radius:12px;margin-top:6px">`
+          : S.bank_photo ? `<div class="owebox ok">✅ Already sent with this report. Add a new one only if it changed.</div>` : ""}
+        <button class="big add" type="button" id="pickphoto">📷 ${bankPhoto || S.bank_photo ? "Choose a different screenshot" : "Add the screenshot"}</button>
+        <input type="file" id="photofile" accept="image/*" style="display:none"></div>`;
+      // A bond the house already holds money for can't be switched off here.
+      const locked = (k) => people.some((p) => (k === "fam" ? heldBase(p) : p.before.rtba + earlierOf(p, "rtba")) > 0);
+      const tick = (k, text) => `<label class="check"><input type="checkbox" data-nobond="${k}"${noBonds.has(k) ? " checked" : ""}${locked(k) && !noBonds.has(k) ? " disabled" : ""}> ${text}</label>`;
+      const houseCard = `<div class="card"><div class="small">Does this house use these bonds?</div>
+        ${tick("rtba", "Nobody in this house pays an RTBA bond (e.g. private rental)")}
+        ${tick("fam", "This house doesn't ask for a Spiritual Fam house bond")}
+        ${["rtba", "fam"].some((k) => locked(k) && !noBonds.has(k)) ? `<div class="small">A grey box: someone has already paid that bond, so it stays on.</div>` : ""}</div>`;
+      const shown = S.bonds.filter((b) => !noBonds.has(b.key));
+      if (!shown.length) return `<h1>Bonds</h1>${houseCard}<div class="owebox ok">No bonds to fill in. Just tap Next.</div>`;
+      return `<h1>Bonds</h1>
+        <p class="help">Each person's bond is set once. Fill in only what was paid this month. Bonds that are all paid need nothing.</p>
+        ${houseCard}
+        ${people.map((p, i) => {
+          const o = owed(p), can = heldBase(p) + (cents(p.b.fam_paid) || 0);
+          const useBox = p.useBond ? `<div class="team"><label>How much of their spiritual bond pays their rent?</label>
+              <div class="money"><span>$</span><input type="text" inputmode="decimal" data-i="${i}" data-k="b.fam_used" value="${esc(p.b.fam_used)}" placeholder="0"></div>
+              <div class="small">Only when they have no money to pay. The housing team will see this.</div></div>` : "";
+          return `<div class="card" id="bcard_${i}"><div class="name">${esc(p.name)}</div>
+            ${shown.map((b) => bondRow(p, i, b.key, b.label)).join("")}
+            <div class="small" id="held_${i}" style="margin-top:10px"></div>
+            ${can > 0 && (o.unpaid > 0 || p.useBond) ? `<button class="big none" type="button" data-usebond="${i}" aria-pressed="${p.useBond}">Use their spiritual bond to pay rent<small>They still owe ${money(o.unpaid)} and can't pay</small></button>${useBox}` : ""}
+            ${can > 0 ? `<details class="more"${cents(p.bond_refund) || p.left || p.moved_out ? " open" : ""}><summary>Spiritual bond given back to them</summary>
+              <div class="money" style="margin-top:8px"><span>$</span><input type="text" inputmode="decimal" data-i="${i}" data-k="bond_refund" value="${esc(p.bond_refund)}" placeholder="0"></div>
+              <div class="small">Usually when they move out.</div></details>` : ""}
+            ${p.hasAmount.rtba || p.hasAmount.fam ? `<button class="link" type="button" data-fixbond="${i}">Change a bond amount ›</button>` : ""}
+          </div>`;
+        }).join("")}${photo}`;
+    },
+    check() {
+      return `<h1>Check and send</h1>
+        <p class="help">Look over the numbers. Tap Back to change anything.</p>
+        <div class="card sum">
+          <div><span>Everyone needed to pay</span><b id="t_due"></b></div>
+          <div><span>They paid</span><b id="t_paid"></b></div>
+          <div class="total"><span>Still owing</span><span id="t_owing"></span></div>
+        </div>
+        <div class="card" id="who"></div>
+        <div class="card" id="bondsum" style="display:none"></div>
+        <div class="card"><div class="small">Anything to tell the housing team? (you can leave this empty)</div>
+          <textarea id="note" maxlength="400" placeholder="e.g. The internet bill comes next month">${esc(S.note)}</textarea></div>`;
+    },
+  };
+
+  function parts(p) {
+    const out = [`rent ${money(cents(p.v.rent) || 0)}`];
+    const bs = billSum(p);
+    if (bs) out.push(`bills ${money(bs)}`);
+    const extra = EXTRA.reduce((s, k) => s + (cents(p.v[k]) || 0), 0);
+    if (extra) out.push(`other ${money(extra)}`);
+    if (p.prev > 0) out.push(`owed from before ${money(p.prev)}`);
+    if (p.prev < 0) out.push(`minus ${money(-p.prev)} paid extra before`);
+    const s = out.join(" + ");
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  function refresh() {
+    let due = 0, paid = 0, owing = 0;
+    const lines = [];
+    people.forEach((p, i) => {
+      const o = owed(p);
+      due += o.due; paid += o.paid; if (o.owing > 0) owing += o.owing;
+      let text = "", cls = "ok";
+      if (o.owing > 0) { text = `🔴 Still owes ${money(o.owing)}. This is added to next month.`; cls = "owe"; }
+      else if (o.owing < 0) { text = `💙 Paid ${money(-o.owing)} extra. This comes off next month.`; cls = "credit"; }
+      else if (o.settled) text = `🤝 Cleared: ${money(o.settled)} ${(HOW[p.settled_how] || "").toLowerCase()}`;
+      else text = "🟢 All paid";
+      const res = $("res_" + i);
+      if (res) res.innerHTML = p.pay ? `<div class="owebox ${cls}">${text}</div>` : "";
+      const colour = cls === "owe" ? "var(--owe)" : cls === "credit" ? "var(--credit)" : "var(--ok)";
+      lines.push(`<div class="row" style="padding:6px 0"><div class="grow">${esc(p.name)}</div><b style="color:${colour}">${
+        o.owing > 0 ? "owes " + money(o.owing) : o.owing < 0 ? money(-o.owing) + " extra" : "✓ paid"}</b></div>`);
+      const share = $("share_" + i);
+      if (share) { const s = billSum(p); share.textContent = s ? money(s) : ""; }
+      const held = $("held_" + i);
+      if (held) held.textContent = heldNow(p) > 0 ? `🏦 The house holds ${money(heldNow(p))} of their spiritual bond` : "";
+    });
+    if ($("bondsum")) {
+      const total = people.reduce((s, p) => s + Math.max(heldNow(p), 0), 0);
+      const used = people.filter((p) => cents(p.b.fam_used));
+      $("bondsum").style.display = total || used.length ? "block" : "none";
+      $("bondsum").innerHTML = `<div class="row"><div class="grow">🏦 Spiritual bond in the bank</div><b>${money(total)}</b></div>`
+        + used.map((p) => `<div class="small">⚠️ ${esc(p.name)}: ${money(cents(p.b.fam_used))} of their spiritual bond paid rent</div>`).join("")
+        + (bankNeeded() ? `<div class="small">${bankPhoto || S.bank_photo ? "✅ Bank screenshot added" : "❌ Bank screenshot missing"}</div>` : "");
+    }
+    if ($("t_due")) {
+      $("t_due").textContent = money(due); $("t_paid").textContent = money(paid);
+      $("t_owing").textContent = owing ? money(owing) : "Nothing 🎉";
+      $("t_owing").style.color = owing ? "var(--owe)" : "var(--ok)";
+      $("who").innerHTML = lines.join("");
+    }
+  }
+
+  // ---------- checking each screen before Next ----------
+  function problem() {
+    const bad = (el, text) => { if (el) { el.classList.add("bad"); el.scrollIntoView({ behavior: "smooth", block: "center" }); } return text; };
+    const name = STEPS[step];
+    if (name === "people") {
+      if (!people.length) return "Please add the people who live in the house.";
+      const seen = new Set();
+      for (let i = 0; i < people.length; i++) {
+        const key = people[i].name.trim().toLowerCase();
+        const box = document.querySelector(`[data-i="${i}"][data-k="name"]`);
+        if (!key) return bad(box, "Please type a name for every person.");
+        if (seen.has(key)) return bad(box, `${people[i].name} is on the list twice.`);
+        seen.add(key);
+      }
+    }
+    for (const el of document.querySelectorAll("#screen input[inputmode=decimal]")) {
+      if (isNaN(cents(el.value))) return bad(el, "Please type numbers only, for example 250 or 32.50");
+    }
+    if (name === "bills") {
+      for (const b of S.bill_items) {
+        if (billsOn[b] && !cents(bills[b])) return bad(document.querySelector(`[data-billamt="${b}"]`),
+          `Please type the ${label(b).toLowerCase()} amount, or tap ${label(b)} again to take it off.`);
+      }
+      for (let n = 0; n < custom.length; n++) {
+        if (custom[n].on && !cents(custom[n].total)) return bad(document.querySelector(`[data-camt="${n}"]`),
+          `Please type the ${custom[n].name} amount, or tap ${custom[n].name} again to take it off.`);
+      }
+      if (adding) return bad($("newbill"), "Please tap Add this bill, or Cancel.");
+      if ((S.bill_items.some((b) => billsOn[b]) || custom.some((b) => b.on)) && !people.some((p) => p.shares)) return "Please tick who shares the bills.";
+    }
+    if (name === "paid") {
+      for (let i = 0; i < people.length; i++) {
+        const p = people[i], o = owed(p);
+        if (!p.pay) return bad($("card_" + i), `Please tap what ${p.name} paid.`);
+        if (p.pay === "some" && !cents(p.some)) return bad(document.querySelector(`[data-i="${i}"][data-k="some"]`), `How much did ${p.name} pay?`);
+        if (o.settled && !p.settled_how) return bad($("card_" + i), `${p.name}: choose how the debt was cleared.`);
+        if (o.settled && o.due - (p.pay === "some" ? cents(p.some) : 0) - o.settled < 0) return bad($("card_" + i), `${p.name}: you can't clear more than they owe.`);
+      }
+    }
+    if (name === "bonds") {
+      for (let i = 0; i < people.length; i++) {
+        const p = people[i], o = owed(p), card = $("bcard_" + i);
+        for (const b of S.bonds) {
+          if (off(p, b.key)) continue;
+          const amount = cents(p.b[b.key + "_amount"]) || 0, paid = cents(p.b[b.key + "_paid"]) || 0;
+          const left = bondLeft(p, b.key);
+          if (paid && !amount) return bad(card, `${p.name}: how much is the ${b.label}?`);
+          if (amount && p.isNew[b.key] && !p.hasAmount[b.key] && !p.already[b.key]) return bad(card, `Has ${p.name} already paid their ${b.label}? Tap one answer.`);
+          if (earlierOf(p, b.key) > amount) return bad(card, `${p.name}: they can't have paid more than the ${b.label} (${money(amount)}).`);
+          if (paid > left) return bad(card, `${p.name}: that's more than is left to pay of the ${b.label} (${money(left)}).`);
+        }
+        const can = heldBase(p) + (cents(p.b.fam_paid) || 0);
+        if (o.used + (cents(p.bond_refund) || 0) > can) return bad(card, `${p.name}: the house only holds ${money(Math.max(can, 0))} of their spiritual bond.`);
+        if (o.used > o.unpaid) return bad(card, `${p.name}: their spiritual bond can only pay rent they haven't paid (${money(o.unpaid)}).`);
+      }
+      if (bankNeeded() && !bankPhoto && !S.bank_photo) return bad($("bankcard"), "Please add a screenshot of the house bank account, so the housing team can check the spiritual bond money is still there.");
+    }
+    return "";
+  }
+  function tell(text) {
+    if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("error");
+    if (tg && tg.showAlert) tg.showAlert(text); else alert(text);
+  }
+
+  function next() {
+    if (sending) return;
+    const issue = problem();
+    if (issue) { tell(issue); return; }
+    if (step === STEPS.length - 1) { send(); return; }
+    if (STEPS[step] === "people") shareBills();
+    step++; draw();
+  }
+  function back() {
+    if (!step || sending) return;
+    if (STEPS[step] === "check") S.note = $("note").value;
+    step--; draw();
+  }
+
+  // ---------- typing and tapping ----------
+  document.addEventListener("input", (ev) => {
+    const t = ev.target;
+    t.classList.remove("bad");
+    if (t.dataset.billamt) { bills[t.dataset.billamt] = t.value; shareBills(); refresh(); return; }
+    if (t.dataset.camt) { custom[+t.dataset.camt].total = t.value; shareBills(); refresh(); return; }
+    if (t.dataset.i === undefined) return;
+    const i = +t.dataset.i, p = people[i], k = t.dataset.k;
+    if (k.startsWith("v.")) p.v[k.slice(2)] = t.value;
+    else if (k.startsWith("b.")) {
+      p.b[k.slice(2)] = t.value;
+      const bk = k.slice(2).replace(/_amount$/, "");
+      if (k.endsWith("_amount") && !p.hasAmount[bk] && !!cents(t.value) !== !!t.dataset.had) {   // "paid this month" box comes or goes
+        const y = window.scrollY; draw(); window.scrollTo(0, y);
+        const el = document.querySelector(`[data-i="${i}"][data-k="${k}"]`); el.focus(); el.setSelectionRange(99, 99);
+        el.dataset.had = cents(t.value) ? "1" : "";
+        return;
+      }
+    }
+    else if (k.startsWith("c.")) p.custom[custom[+k.slice(2)].name] = t.value;
+    else p[k] = t.value;
+    const card = $("card_" + i);
+    if (card) {
+      card.classList.remove("bad");
+      const o = owed(p);
+      card.querySelector(".due").textContent = `Needs to pay ${money(o.toPay)}`;
+      card.querySelector(".big.paid small").textContent = money(o.toPay);
+      $("parts_" + i).textContent = parts(p);
+    }
+    refresh();
+  });
+  document.addEventListener("change", (ev) => {
+    const t = ev.target;
+    if (t.id === "photofile" && t.files[0]) { shrink(t.files[0]); return; }
+    if (t.dataset.nobond) {
+      const k = t.dataset.nobond;
+      if (t.checked) { noBonds.add(k); people.forEach((p) => { ["_amount", "_paid", "_earlier"].forEach((f) => { p.b[k + f] = ""; }); p.already[k] = ""; }); }
+      else noBonds.delete(k);
+      const y = window.scrollY; draw(); window.scrollTo(0, y); return;
+    }
+    if (t.id === "house") { load(+t.value, null); return; }
+    if (t.dataset.left !== undefined) people[+t.dataset.left].left = t.checked;
+    if (t.dataset.share !== undefined) { people[+t.dataset.share].shares = t.checked; shareBills(); refresh(); }
+  });
+  document.addEventListener("click", (ev) => {
+    const t = ev.target.closest("button");
+    if (!t || t.closest(".nav") || t.id === "end_btn") return;
+    if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+    if (t.id === "addp") {
+      people.push({ name: "", was: "", prev: 0, moved_out: false, left: false, shares: true, note: "",
+                    v: Object.fromEntries(S.items.map((it) => [it.key, ""])), custom: {}, bond_refund: "", settled: "", settled_how: "", pay: "", some: "",
+                    useBond: false, b: Object.fromEntries(BOND_FIELDS.map((k) => [k, ""])), before: { rtba: 0, fam: 0 }, held: 0,
+                    hasAmount: { rtba: false, fam: false }, isNew: { rtba: true, fam: true }, already: { rtba: "", fam: "" }, none: { rtba: false, fam: false } });
+      draw();
+      const inputs = document.querySelectorAll('[data-k="name"]');
+      inputs[inputs.length - 1].scrollIntoView({ block: "center" });
+      inputs[inputs.length - 1].focus();
+    } else if (t.dataset.remove !== undefined) {
+      const i = +t.dataset.remove, p = people[i];
+      const ask = p.prev > 0 ? `${p.name || "This person"} still owes ${money(p.prev)}. If you take them off, the money they owe is still kept on record. Take them off?`
+                             : `Take ${p.name || "this person"} off the list?`;
+      const yes = () => { people.splice(i, 1); draw(); };
+      if (tg && tg.showConfirm) tg.showConfirm(ask, (ok) => ok && yes()); else if (confirm(ask)) yes();
+    } else if (t.dataset.month) {
+      load(S.house_id, t.dataset.month);
+    } else if (t.dataset.bill) {
+      const b = t.dataset.bill;
+      billsOn[b] = !billsOn[b];
+      shareBills(); draw();
+      if (billsOn[b]) { const el = document.querySelector(`[data-billamt="${b}"]`); el.scrollIntoView({ block: "center" }); el.focus(); }
+    } else if (t.dataset.cbill !== undefined) {
+      const n = +t.dataset.cbill;
+      custom[n].on = !custom[n].on;
+      shareBills(); draw();
+      if (custom[n].on) { const el = document.querySelector(`[data-camt="${n}"]`); el.scrollIntoView({ block: "center" }); el.focus(); }
+    } else if (t.id === "addbill") {
+      adding = true; draw();
+      $("newbill").scrollIntoView({ block: "center" }); $("newbill").focus();
+    } else if (t.id === "cancelbill") {
+      adding = false; draw();
+    } else if (t.id === "savebill") {
+      const name = $("newbill").value.replace(/\s+/g, " ").trim();
+      const taken = S.bill_items.map((b) => label(b).toLowerCase()).concat(custom.map((b) => b.name.toLowerCase()), ["rent"]);
+      if (!name) { tell("Please type what the bill is called, e.g. Cleaning."); return; }
+      if (taken.includes(name.toLowerCase())) { tell(`There's already a bill called ${name}.`); return; }
+      if (custom.length >= 8) { tell("A house can add up to 8 of its own bills."); return; }
+      custom.push({ name, total: "", on: true });
+      adding = false; shareBills(); draw();
+      const el = document.querySelector(`[data-camt="${custom.length - 1}"]`); el.scrollIntoView({ block: "center" }); el.focus();
+    } else if (t.dataset.cremove !== undefined) {
+      const n = +t.dataset.cremove, b = custom[n];
+      const yes = () => { people.forEach((p) => { delete p.custom[b.name]; }); custom.splice(n, 1); shareBills(); draw(); };
+      const ask = `Delete the ${b.name} bill? It won't come back next month.`;
+      if (tg && tg.showConfirm) tg.showConfirm(ask, (ok) => ok && yes()); else if (confirm(ask)) yes();
+    } else if (t.id === "uneven") { evenSplit = false; draw(); }
+    else if (t.id === "even") { evenSplit = true; shareBills(); draw(); }
+    else if (t.dataset.pay !== undefined) {
+      const i = +t.dataset.pay, p = people[i];
+      const had = p.pay;
+      p.pay = t.value;
+      if ((had === "some") !== (p.pay === "some")) {        // the amount box comes or goes
+        const y = window.scrollY; draw(); window.scrollTo(0, y);
+        if (p.pay === "some") document.querySelector(`[data-i="${i}"][data-k="some"]`).focus();
+      } else {
+        $("card_" + i).classList.remove("bad");
+        $("card_" + i).querySelectorAll("[data-pay]").forEach((b) => b.setAttribute("aria-pressed", String(b.value === p.pay)));
+        refresh();
+      }
+    } else if (t.dataset.none !== undefined || t.dataset.unnone !== undefined) {
+      const p = people[+(t.dataset.none ?? t.dataset.unnone)], k = t.dataset.bond;
+      p.none[k] = t.dataset.none !== undefined;
+      ["_amount", "_paid", "_earlier"].forEach((f) => { p.b[k + f] = ""; });
+      p.already[k] = ""; p.hasAmount[k] = false;
+      const y = window.scrollY; draw(); window.scrollTo(0, y);
+    } else if (t.dataset.already !== undefined) {
+      const p = people[+t.dataset.already], k = t.dataset.bond;
+      p.already[k] = t.value;
+      if (t.value === "all") { p.b[k + "_earlier"] = ""; p.b[k + "_paid"] = ""; }
+      const y = window.scrollY; draw(); window.scrollTo(0, y);
+    } else if (t.dataset.usebond !== undefined) {
+      const p = people[+t.dataset.usebond];
+      p.useBond = !p.useBond;
+      if (p.useBond && !p.b.fam_used) p.b.fam_used = plain(Math.min(owed(p).unpaid, p.held + (cents(p.b.fam_paid) || 0)));
+      if (!p.useBond) p.b.fam_used = "";
+      const y = window.scrollY; draw(); window.scrollTo(0, y);
+    } else if (t.dataset.fixbond !== undefined) {
+      const p = people[+t.dataset.fixbond];
+      p.hasAmount = { rtba: false, fam: false };       // shows the amount boxes again
+      const y = window.scrollY; draw(); window.scrollTo(0, y);
+    } else if (t.id === "pickphoto") {
+      $("photofile").click();
+    } else if (t.dataset.how !== undefined) {
+      const p = people[+t.dataset.how];
+      p.settled_how = p.settled_how === t.value ? "" : t.value;
+      t.parentNode.querySelectorAll("[data-how]").forEach((b) => b.setAttribute("aria-pressed", String(b.value === p.settled_how)));
+      refresh();
+    }
+  });
+
+  // The bank screenshot, made smaller so it sends quickly on a phone.
+  function shrink(file) {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      bankPhoto = c.toDataURL("image/jpeg", 0.82);
+      const y = window.scrollY; draw(); window.scrollTo(0, y);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); tell("That file isn't a picture. Please choose the screenshot."); };
+    img.src = url;
+  }
+
+  // ---------- sending ----------
+  function collect() {
+    return {
+      people: people.map((p) => {
+        const o = owed(p);
+        const noBond = Object.fromEntries(["rtba", "fam"].filter((k) => off(p, k)).flatMap((k) =>
+          [[k + "_amount", ""], [k + "_paid", ""], ...(p.none[k] && !noBonds.has(k) ? [[k + "_none", true]] : [])]));
+        return Object.assign({ name: p.name.trim(), was: p.was, paid: plain(o.paid) || "0", note: p.note.trim(),
+                               moved_out: p.moved_out || p.left || undefined, bond_refund: p.bond_refund.trim() || undefined },
+                             Object.fromEntries(BOND_FIELDS.map((k) => [k, String(p.b[k]).trim()])),
+                             Object.fromEntries(["rtba", "fam"].filter((k) => p.isNew[k] && earlierOf(p, k))
+                               .map((k) => [k + "_earlier", plain(earlierOf(p, k))])),
+                             noBond,
+                             S.team ? { settled: p.settled.trim() || undefined, settled_how: p.settled_how || undefined } : {},
+                             { custom: Object.fromEntries(custom.filter((b) => b.on && p.custom[b.name]).map((b) => [b.name, String(p.custom[b.name]).trim()])) },
+                             p.v);
+      }),
+      // Bills not used this month are kept (with no amount), so they come back next month.
+      custom_bills: custom.map((b) => ({ name: b.name, total: b.on ? String(b.total).trim() : "" })),
+      bills: Object.fromEntries(S.bill_items.map((b) => [b, billsOn[b] ? String(bills[b]).trim() : ""])),
+      note: ($("note") ? $("note").value : S.note).trim(),
+      bank_photo: bankNeeded() && bankPhoto ? bankPhoto : undefined,
+      no_bonds: [...noBonds],
+    };
+  }
+  let sending = false;
+  async function send() {
+    sending = true;
+    if (tg) { tg.MainButton.showProgress(); tg.MainButton.disable(); }
+    $("next").textContent = "Sending…";
+    const form = collect();
+    const r = await call({ action: "save", house_id: S.house_id, month: S.month, form });
+    sending = false;
+    if (tg) { tg.MainButton.hideProgress(); tg.MainButton.enable(); }
+    $("next").textContent = "Send report ✓";
+    if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(r.ok ? "success" : "error");
+    if (!r.ok) { tell(r.text || "Something went wrong. Please try again."); return; }
+    tg && tg.disableClosingConfirmation && tg.disableClosingConfirmation();
+    end("✅", r.updated ? "Report updated. Thank you!" : "Report sent. Thank you!",
+        r.text + (live ? " A copy is in your chat with the bot." : ""), "Close");
+    if (!live) { $("preview").style.display = "block"; $("preview").textContent = JSON.stringify(Object.assign({}, form, form.bank_photo ? { bank_photo: form.bank_photo.slice(0, 40) + "…" } : {}), null, 2); }
+  }
+  function end(icon, title, text, button) {
+    show("end");
+    $("end_icon").textContent = icon; $("end_title").textContent = title; $("end_text").textContent = text;
+    $("end_btn").style.display = button ? "block" : "none";
+    $("end_btn").textContent = button || "";
+    window.scrollTo(0, 0);
+  }
+  $("end_btn").addEventListener("click", () => (tg ? tg.close() : location.reload()));
+  $("next").addEventListener("click", next);
+  $("prev").addEventListener("click", back);
+  if (tg) {
+    tg.MainButton.onClick(next);
+    tg.BackButton.onClick(back);
+    tg.enableClosingConfirmation && tg.enableClosingConfirmation();
+  }
+
+  // ---------- preview in a normal browser: made-up house ----------
+  function demo(body) {
+    const items = [["rent", "Rent"], ["electricity", "Electricity"], ["gas", "Gas"], ["hot_water", "Hot water"], ["internet", "Internet"],
+      ["water", "Water"], ["other", "Other"]].map(([key, label]) => ({ key, label }));
+    if (body.action === "save") return { ok: true, text: "Preview only: inside Telegram this goes to the bot." };
+    return { ok: true, team: params.get("team") === "1", houses: [{ id: 1, name: "Example House", zone: "Zone 1 – CBD" }], house_id: 1,
+      month: body.month || "2026-12", months: [{ key: "2026-11", label: "November 2026", sent: true },
+      { key: "2026-12", label: "December 2026", sent: false }], sent_at: null, first_report: false,
+      people: [{ name: "Anna", was: "Anna", rent: 80000, prev: 0, rtba_amount: 160000, rtba_before: 160000,
+                 fam_amount: 50000, fam_before: 50000, fam_held_before: 50000 },
+               { name: "Ben", was: "Ben", rent: 75000, prev: 5000, rtba_amount: 150000, rtba_before: 50000,
+                 fam_amount: 50000, fam_before: 20000, fam_held_before: 20000 },
+               { name: "Chi", was: "Chi", rent: 75000, prev: -2000 },
+               { name: "Dan", was: "Dan", rent: 0, prev: 30000, moved_out: true, fam_amount: 30000, fam_before: 30000, fam_held_before: 30000 }],
+      bonds: [{ key: "rtba", label: "RTBA bond" }, { key: "fam", label: "Spiritual Fam house bond" }], bank_photo: false,
+      bills: {}, custom_bills: [{ name: "Cleaning", total: 0 }], note: "", items, bill_items: ["electricity", "gas", "hot_water", "internet", "water"] };
+  }
+
+  load(null, null);
+</script>
+</body>
+</html>
