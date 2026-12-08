@@ -94,7 +94,7 @@
   <header>
     <div class="icon" id="icon">🏡</div>
     <h1 id="title">Room for Rent</h1>
-    <p id="intro">Fill in the details. The bot posts it in Housing Requests for you.</p>
+    <p id="intro">Fill in the details. The bot posts it in the Room for Rent topic for you.</p>
   </header>
 
   <section>
@@ -105,7 +105,7 @@
       <input id="group" type="text" maxlength="60"><div class="err">Please enter the group or department</div></div>
     <div class="field" data-need><label for="phone">Phone</label>
       <input id="phone" type="tel" maxlength="20" inputmode="tel" autocomplete="tel">
-      <div class="note">Only shown in Housing Requests, never in the house leader chats.</div>
+      <div class="note">Only shown in the group leaders' housing chat, never in the house leader chats.</div>
       <div class="err">Please enter a phone number (8 to 12 digits)</div></div>
   </section>
 
@@ -209,8 +209,8 @@
   if (type === "search") {
     $("icon").textContent = "🔍"; $("title").textContent = "Search for Room";
     $("intro").textContent = toLeader
-      ? "Fill in your details. Once they're checked, they're posted in Housing Requests."
-      : "Fill in the member's details. The bot posts it in Housing Requests for you.";
+      ? "Fill in your details. Once they're checked, they're posted in the Search for Room topic."
+      : "Fill in the member's details. The bot posts it in the Search for Room topic for you.";
     if (toLeader) {   // the member fills it in themselves
       $("looking").textContent = "What you're looking for";
       $("budget_note").textContent = "The most you can pay a month.";
@@ -220,7 +220,7 @@
     ? ["Melbourne Church shared houses only", "Moving-In Approval Form before moving in", "The post is listed for 30 days"]
     : ["Posting doesn't guarantee a room", "Bond is 2 months' rent", "Moving-In Approval Form before moving in", "The post is listed for 30 days"];
   $("rules").innerHTML = "<b>Please note</b>" + rules.map((r) => `<li>${r}</li>`).join("");
-  const label = toLeader ? "Send for approval" : "Post in Housing Requests";
+  const label = toLeader ? "Send for approval" : "Post it";
   $("send").textContent = label;
 
   // Tap-to-choose answers; tapping the chosen one again clears it.
