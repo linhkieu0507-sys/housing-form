@@ -5,6 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Housing Form</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+  // The house expense report opens from the same one-tap link (?startapp=rent).
+  (function () {
+    var w = window.Telegram && Telegram.WebApp;
+    var start = w && w.initDataUnsafe && w.initDataUnsafe.start_param;
+    if (start === "rent")
+      location.replace("rent.html" + location.search + location.hash);
+    // Shared house registration (?startapp=reg).
+    if (start === "reg")
+      location.replace("house.html" + location.search + location.hash);
+    // The move-in application, from a group leader's link (?startapp=m<leader>).
+    if (start && /^m\d+$/.test(start))
+      location.replace("movein.html" + location.search + location.hash);
+  })();
+</script>
 <style>
   /* Telegram passes its colours in; these are the fallbacks for a normal browser. */
   :root {
@@ -67,6 +82,10 @@
   .tg #send { display: none; }           /* Telegram shows its own button at the bottom */
   #done { display: none; text-align: center; padding: 60px 20px; }
   #done .icon { font-size: 52px; }
+  #done .btn { display: block; width: 100%; max-width: 320px; margin: 14px auto 0; min-height: 48px; border: 0;
+               border-radius: 12px; background: var(--accent); color: var(--accent-text); font: inherit;
+               font-weight: 600; font-size: 16px; cursor: pointer; }
+  #done .btn.plain { background: var(--card); color: var(--text); }
   pre { text-align: left; white-space: pre-wrap; background: var(--card); padding: 12px; border-radius: 10px; font-size: 13px; }
 </style>
 </head>
@@ -127,7 +146,7 @@
 
   <!-- SEARCH FOR ROOM -->
   <section data-for="search">
-    <h2>What they're looking for</h2>
+    <h2 id="looking">What they're looking for</h2>
     <div class="field" data-need><label for="suburbs">Suburbs</label>
       <input id="suburbs" type="text" maxlength="80" placeholder="e.g. CBD, Box Hill"><div class="err">Please enter at least one suburb</div></div>
     <div class="field" data-need data-date="move_in"><label for="move_in">Move-in date</label>
@@ -136,7 +155,7 @@
       <div class="err">Please choose a date, or tick As soon as possible</div></div>
     <div class="field" data-need><label for="budget">Monthly budget</label>
       <div class="money"><span>$</span><input id="budget" type="number" inputmode="numeric" min="1" max="20000"></div>
-      <div class="note">The most they can pay a month.</div>
+      <div class="note" id="budget_note">The most they can pay a month.</div>
       <div class="err">Please enter the monthly budget</div></div>
     <div class="field" data-need data-chips="gender"><span class="label">Gender</span>
       <div class="chips" data-name="gender"><button class="chip" type="button" value="Male">🚹 Male</button><button class="chip" type="button" value="Female">🚺 Female</button></div>
@@ -151,11 +170,6 @@
       <div class="chips" data-name="bond"><button class="chip" type="button" value="Yes">Yes</button><button class="chip" type="button" value="No">No</button></div>
       <div class="err">Please choose one</div></div>
   </section>
-  <section data-for="search">
-    <h2>More <span class="opt">(optional)</span></h2>
-    <div class="field"><label for="stay">How long they want to stay</label>
-      <input id="stay" type="text" maxlength="60" placeholder="e.g. 6 months or more"></div>
-  </section>
 
   <section>
     <h2>Anything else <span class="opt">(optional)</span></h2>
@@ -166,13 +180,26 @@
   <button id="send" type="button">Send</button>
 </main>
 
-<div id="done"><div class="icon">✅</div><h1>Sent</h1><p class="note" id="done_note"></p><pre id="preview"></pre></div>
+<div id="done"><div class="icon" id="done_icon">✅</div><h1 id="done_title">Sent</h1><p class="note" id="done_note"></p>
+  <button class="btn" id="view" type="button" style="display:none">👀 See your post</button>
+  <button class="btn plain" id="back" type="button" style="display:none">✏️ Go back and fix it</button>
+  <button class="btn plain" id="close" type="button" style="display:none">Close</button>
+  <pre id="preview" style="display:none"></pre></div>
 
 <script>
-  const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData ? Telegram.WebApp : null;
+  // Inside Telegram? Opened with one tap (from a t.me/<bot>/<app> link), the form
+  // has Telegram's signed launch data and sends the answers to the bot's server.
+  // Opened from the keyboard button in the bot chat, it hands them to Telegram.
+  const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.platform && Telegram.WebApp.platform !== "unknown"
+    ? Telegram.WebApp : null;
+  const oneTap = !!(tg && tg.initData);
   const params = new URLSearchParams(location.search);
-  const type = params.get("type") === "search" ? "search" : "room";
-  const toLeader = params.get("to") === "leader";
+  const API = params.get("bot") === "test"
+    ? "https://168-138-12-126.sslip.io/test/form" : "https://168-138-12-126.sslip.io/live/form";
+  // From the link: room, search, or s<leader> (a member's link from their group leader).
+  const start = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
+  const type = /^(search|s\d+)$/.test(start) || (!start && params.get("type") === "search") ? "search" : "room";
+  const toLeader = /^s\d+$/.test(start) || (!start && params.get("to") === "leader");
   const $ = (id) => document.getElementById(id);
 
   if (tg) { document.documentElement.classList.add("tg"); tg.ready(); tg.expand(); }
@@ -182,14 +209,18 @@
   if (type === "search") {
     $("icon").textContent = "🔍"; $("title").textContent = "Search for Room";
     $("intro").textContent = toLeader
-      ? "Fill in your details. They go to your group leader, who posts them in Housing Requests."
+      ? "Fill in your details. Once they're checked, they're posted in Housing Requests."
       : "Fill in the member's details. The bot posts it in Housing Requests for you.";
+    if (toLeader) {   // the member fills it in themselves
+      $("looking").textContent = "What you're looking for";
+      $("budget_note").textContent = "The most you can pay a month.";
+    }
   }
   const rules = type === "room"
     ? ["Melbourne Church shared houses only", "Moving-In Approval Form before moving in", "The post is listed for 30 days"]
     : ["Posting doesn't guarantee a room", "Bond is 2 months' rent", "Moving-In Approval Form before moving in", "The post is listed for 30 days"];
   $("rules").innerHTML = "<b>Please note</b>" + rules.map((r) => `<li>${r}</li>`).join("");
-  const label = toLeader ? "Send to my group leader" : "Post in Housing Requests";
+  const label = toLeader ? "Send for approval" : "Post in Housing Requests";
   $("send").textContent = label;
 
   // Tap-to-choose answers; tapping the chosen one again clears it.
@@ -223,7 +254,7 @@
       Object.assign(d, { suburb: val("suburb"), rent: val("rent"), housemates: val("housemates"),
                          transport: val("transport"), when: $("available_now").checked ? "now" : val("available") });
     } else {
-      Object.assign(d, { suburbs: val("suburbs"), budget: val("budget"), stay: val("stay"),
+      Object.assign(d, { suburbs: val("suburbs"), budget: val("budget"),
                          when: $("move_in_now").checked ? "now" : val("move_in") });
     }
     Object.keys(d).forEach((k) => (d[k] === "" || d[k] === undefined) && delete d[k]);
@@ -252,16 +283,54 @@
     return !first;
   }
 
-  function send() {
-    const d = collect();
-    if (!check(d)) return;
-    const data = JSON.stringify(d);
-    if (tg) { tg.sendData(data); return; }      // the bot gets it; Telegram closes the form
-    // Opened in a normal browser (a preview): show what would be sent.
+  function show(icon, title, note) {
     $("form").style.display = "none"; $("done").style.display = "block";
-    $("done_note").textContent = "Preview only: inside Telegram this goes to the bot.";
+    $("done_icon").textContent = icon; $("done_title").textContent = title; $("done_note").textContent = note;
+    if (tg) tg.MainButton.hide();
+    window.scrollTo(0, 0);
+  }
+
+  let sending = false;
+  async function send() {
+    const d = collect();
+    if (sending || !check(d)) return;
+    if (oneTap) {
+      sending = true;
+      tg.MainButton.showProgress(); tg.MainButton.disable();
+      let reply;
+      try {
+        const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" },
+                                     body: JSON.stringify({ initData: tg.initData, form: d }) });
+        reply = await r.json();
+      } catch (e) {
+        reply = { ok: false, text: "No connection to the bot. Please check your internet and try again.", retry: true };
+      }
+      sending = false;
+      tg.MainButton.hideProgress(); tg.MainButton.enable();
+      if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(reply.ok ? "success" : "error");
+      if (reply.ok) {
+        tg.disableClosingConfirmation && tg.disableClosingConfirmation();
+        show("✅", toLeader ? "Sent for approval" : "Posted!", reply.text);
+        if (reply.link) { $("view").style.display = "block"; $("view").onclick = () => tg.openTelegramLink(reply.link); }
+        $("close").style.display = "block";
+      } else {
+        show("😕", "Not sent yet", reply.text || "Something went wrong. Please try again.");
+        $("back").style.display = "block";
+      }
+      return;
+    }
+    if (tg) { tg.sendData(JSON.stringify(d)); return; }     // the bot gets it; Telegram closes the form
+    // Opened in a normal browser (a preview): show what would be sent.
+    show("✅", "Sent", "Preview only: inside Telegram this goes to the bot.");
+    $("preview").style.display = "block";
     $("preview").textContent = JSON.stringify(d, null, 2);
   }
+
+  $("close").addEventListener("click", () => tg && tg.close());
+  $("back").addEventListener("click", () => {
+    $("done").style.display = "none"; $("form").style.display = "block"; $("back").style.display = "none";
+    if (tg) tg.MainButton.show();
+  });
 
   $("send").addEventListener("click", send);
   if (tg) {
