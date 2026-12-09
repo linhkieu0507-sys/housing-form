@@ -91,6 +91,7 @@
 <main id="form" style="display:none">
   <div class="steps" id="steps"></div>
   <div class="stepword" id="stepword"></div>
+  <div class="owebox credit" id="practice" style="display:none;margin:8px 0 4px">🧪 Practice version: a made-up house. Try anything; nothing is saved or sent.</div>
   <div id="screen"></div>
 </main>
 <div class="nav" id="nav" style="display:none"><div><button id="prev" type="button">‹ Back</button><button id="next" type="button">Next ›</button></div></div>
@@ -722,8 +723,8 @@
     if (!r.ok) { tell(r.text || "Something went wrong. Please try again."); return; }
     tg && tg.disableClosingConfirmation && tg.disableClosingConfirmation();
     end("✅", r.updated ? "Report updated. Thank you!" : "Report sent. Thank you!",
-        r.text + (live ? " A copy is in your chat with the bot." : ""), "Close");
-    if (!live) { $("preview").style.display = "block"; $("preview").textContent = JSON.stringify(Object.assign({}, form, form.bank_photo ? { bank_photo: form.bank_photo.slice(0, 40) + "…" } : {}), null, 2); }
+        r.text + (r.copied ? " A copy is in your chat with the bot." : ""), live ? "Close" : "Start again");
+    if (!live && params.get("debug")) { $("preview").style.display = "block"; $("preview").textContent = JSON.stringify(Object.assign({}, form, form.bank_photo ? { bank_photo: form.bank_photo.slice(0, 40) + "…" } : {}), null, 2); }
   }
   function end(icon, title, text, button) {
     show("end");
@@ -745,7 +746,7 @@
   function demo(body) {
     const items = [["rent", "Rent"], ["electricity", "Electricity"], ["gas", "Gas"], ["hot_water", "Hot water"], ["internet", "Internet"],
       ["water", "Water"], ["other", "Other"]].map(([key, label]) => ({ key, label }));
-    if (body.action === "save") return { ok: true, text: "Preview only: inside Telegram this goes to the bot." };
+    if (body.action === "save") return { ok: true, text: "This was only practice, so nothing was saved. In the real form, the bot keeps the report, ticks your house on the checklist and sends you a copy." };
     return { ok: true, team: params.get("team") === "1", houses: [{ id: 1, name: "Example House", zone: "Zone 1 – CBD" }], house_id: 1,
       month: body.month || "2026-12", months: [{ key: "2026-11", label: "November 2026", sent: true },
       { key: "2026-12", label: "December 2026", sent: false }], sent_at: null, first_report: false,
@@ -759,6 +760,7 @@
       bills: {}, custom_bills: [{ name: "Cleaning", total: 0 }], note: "", items, bill_items: ["electricity", "gas", "hot_water", "internet", "water"] };
   }
 
+  if (!live) $("practice").style.display = "block";
   load(null, null);
 </script>
 </body>
