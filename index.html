@@ -18,6 +18,9 @@
     // The inspection schedule, from the list's button (?startapp=sched).
     if (start === "sched")
       location.replace("schedule.html" + location.search + location.hash);
+    // Online inspection photos (?startapp=photos).
+    if (start === "photos")
+      location.replace("photos.html" + location.search + location.hash);
     // The move-in application, from a group leader's link (?startapp=m<leader>).
     if (start && /^m\d+$/.test(start))
       location.replace("movein.html" + location.search + location.hash);
