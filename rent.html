@@ -83,6 +83,7 @@
   .tg .nav { display: none !important; }    /* Telegram shows its own big button and a back arrow */
   .center { text-align: center; padding: 70px 20px; }
   .center .icon { font-size: 60px; }
+  .summary { white-space: pre-line; font-size: 16px; }
   pre { text-align: left; white-space: pre-wrap; background: var(--card); padding: 12px; border-radius: 10px; font-size: 12px; }
 </style>
 </head>
@@ -94,6 +95,7 @@
   <div class="owebox credit" id="practice" style="display:none;margin:8px 0 4px">🧪 Practice version: a made-up house. Try anything; nothing is saved or sent.</div>
   <div id="screen"></div>
 </main>
+<main id="past" style="display:none"><div id="pastscreen"></div></main>
 <div class="nav" id="nav" style="display:none"><div><button id="prev" type="button">‹ Back</button><button id="next" type="button">Next ›</button></div></div>
 <div class="center" id="end" style="display:none"><div class="icon" id="end_icon">✅</div><h1 id="end_title"></h1>
   <p class="help" id="end_text"></p><button class="big add" id="end_btn" type="button"></button><pre id="preview" style="display:none"></pre></div>
@@ -183,7 +185,7 @@
   }
 
   function show(which) {
-    ["loading", "form", "end"].forEach((id) => { $(id).style.display = id === which ? "block" : "none"; });
+    ["loading", "form", "end", "past"].forEach((id) => { $(id).style.display = id === which ? "block" : "none"; });
     $("nav").style.display = which === "form" ? "block" : "none";
     if (tg) { which === "form" ? tg.MainButton.show() : tg.MainButton.hide(); if (which !== "form") tg.BackButton.hide(); }
   }
@@ -254,6 +256,7 @@
       return `<h1>Who lived in the house this month?</h1>
         <p class="help">${S.first_report ? "Add everyone who lives in the house. Next month their names will already be here." : "These are the people from last month. Add anyone new, and tick anyone who moved out."}</p>
         ${pickHouse}${sent}
+        <button class="big" type="button" id="pastbtn" style="margin:0 0 14px">📋 My past reports<small>See the reports your house sent before</small></button>
         ${people.map((p, i) => `<div class="card"><div class="row">
             <input class="grow" type="text" maxlength="40" data-i="${i}" data-k="name" value="${esc(p.name)}" placeholder="Type their name">
             <button class="link" type="button" data-remove="${i}" style="color:var(--error)">Remove</button></div>
@@ -524,10 +527,45 @@
     step++; draw();
   }
   function back() {
+    if (pastOpen) { closePast(); return; }
     if (!step || sending) return;
     if (STEPS[step] === "check") S.note = $("note").value;
     step--; draw();
   }
+
+  // ---------- 📋 My past reports ----------
+  let past = null, pastOpen = false;
+  const pastBack = `<button class="big add" type="button" id="pastback">‹ Back to this month's report</button>`;
+  async function openPast() {
+    pastOpen = true; show("past");
+    $("pastscreen").innerHTML = `<p class="help">Opening your past reports…</p>`;
+    if (tg) tg.BackButton.show();
+    const r = await call({ action: "history", house_id: S.house_id });
+    if (!pastOpen) return;
+    if (!r.ok || !Array.isArray(r.reports)) {     // (a bot without this yet answers with the form instead)
+      $("pastscreen").innerHTML = `<p class="help">${esc(r.ok ? "Past reports aren't available yet. Please try again later." : r.text || "Couldn't open the past reports.")}</p>${pastBack}`;
+      return;
+    }
+    past = r; drawPast(null);
+  }
+  function drawPast(key) {
+    const rep = key && past.reports.find((x) => x.key === key);
+    if (rep) {
+      // The bot's own summary (names already made safe there).
+      $("pastscreen").innerHTML = `<button class="link" type="button" id="pastlist">‹ All past reports</button>
+        <div class="card summary">${rep.text}</div>
+        <p class="small">Sent ${esc(rep.sent_at)}${rep.sent_by ? " by " + esc(rep.sent_by) : ""}</p>${pastBack}`;
+    } else {
+      $("pastscreen").innerHTML = `<h1>📋 My past reports</h1>
+        <p class="help">${esc(past.house)} · tap a month to see what was sent.</p>
+        ${past.reports.length ? past.reports.map((x) => `<button class="big" type="button" data-past="${esc(x.key)}">${esc(x.label)}
+            <small>${x.owing > 0 ? "🔴 " + money(x.owing) + " still owing" : "🟢 Everyone paid"}${x.late ? " · ⚠️ late" : ""} · sent ${esc(x.sent_at)}</small></button>`).join("")
+          : `<div class="card">No reports sent with this form yet. Reports sent with the old form aren't kept here.</div>`}
+        ${pastBack}`;
+    }
+    window.scrollTo(0, 0);
+  }
+  function closePast() { pastOpen = false; show("form"); draw(); }
 
   // ---------- typing and tapping ----------
   document.addEventListener("input", (ev) => {
@@ -577,6 +615,10 @@
     const t = ev.target.closest("button");
     if (!t || t.closest(".nav") || t.id === "end_btn") return;
     if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+    if (t.id === "pastbtn") { openPast(); return; }
+    if (t.id === "pastback") { closePast(); return; }
+    if (t.id === "pastlist") { drawPast(null); return; }
+    if (t.dataset.past) { drawPast(t.dataset.past); return; }
     if (t.id === "addp") {
       people.push({ name: "", was: "", prev: 0, moved_out: false, left: false, shares: true, note: "",
                     v: Object.fromEntries(S.items.map((it) => [it.key, ""])), custom: {}, bond_refund: "", settled: "", settled_how: "", pay: "", some: "",
@@ -723,7 +765,8 @@
     if (!r.ok) { tell(r.text || "Something went wrong. Please try again."); return; }
     tg && tg.disableClosingConfirmation && tg.disableClosingConfirmation();
     end("✅", r.updated ? "Report updated. Thank you!" : "Report sent. Thank you!",
-        r.text + (r.copied ? " A copy is in your chat with the bot." : ""), live ? "Close" : "Start again");
+        r.text + (r.copied ? " A copy is in your chat with the bot." : "") +
+        " You can see it again any time in 📋 My past reports.", live ? "Close" : "Start again");
     if (!live && params.get("debug")) { $("preview").style.display = "block"; $("preview").textContent = JSON.stringify(Object.assign({}, form, form.bank_photo ? { bank_photo: form.bank_photo.slice(0, 40) + "…" } : {}), null, 2); }
   }
   function end(icon, title, text, button) {
@@ -746,6 +789,11 @@
   function demo(body) {
     const items = [["rent", "Rent"], ["electricity", "Electricity"], ["gas", "Gas"], ["hot_water", "Hot water"], ["internet", "Internet"],
       ["water", "Water"], ["other", "Other"]].map(([key, label]) => ({ key, label }));
+    if (body.action === "history") return { ok: true, house: "Example House", reports: [
+      { key: "2026-11", label: "November 2026", sent_at: "27 Nov 2026", sent_by: "Anna", late: false, owing: 5000,
+        text: "🧾 <b>November 2026 expense report – Example House</b>\n✅ Sent\n\nTotal due: <b>$2,300</b>\nPaid: <b>$2,250</b>\n\n🔴 <b>Still owing $50</b> (carried to next month):\n• Ben: $50" },
+      { key: "2026-10", label: "October 2026", sent_at: "29 Oct 2026", sent_by: "Anna", late: true, owing: 0,
+        text: "🧾 <b>October 2026 expense report – Example House</b>\n✅ Sent (after the deadline ⚠️)\n\nTotal due: <b>$2,300</b>\nPaid: <b>$2,300</b>\n\n🟢 Everyone has paid in full." }] };
     if (body.action === "save") return { ok: true, text: "This was only practice, so nothing was saved. In the real form, the bot keeps the report, ticks your house on the checklist and sends you a copy." };
     return { ok: true, team: params.get("team") === "1", houses: [{ id: 1, name: "Example House", zone: "Zone 1 – CBD" }], house_id: 1,
       month: body.month || "2026-12", months: [{ key: "2026-11", label: "November 2026", sent: true },
