@@ -150,8 +150,9 @@ function statusTags(h) {
 
 function row(h) {
   const last = h.last_month ? `Last month: ${h.last_month_symbol} ${esc(h.last_month)}` : "";
+  const who = h.leader ? `👤 ${esc(h.leader)}` : "";
   return `<div class="row" data-house="${h.id}"><div class="main"><div class="name">${esc(h.name)}</div>
-    <div class="sub">${last}</div><div>${statusTags(h)}</div></div><span class="chev">›</span></div>`;
+    <div class="sub">${[who, last].filter(Boolean).join(" · ")}</div><div>${statusTags(h)}</div></div><span class="chev">›</span></div>`;
 }
 
 function drawList() {
@@ -159,12 +160,17 @@ function drawList() {
   $("sendbar").style.display = "none";
   if (tg && tg.BackButton) tg.BackButton.hide();
   const all = allHouses();
-  const match = h => !q || h.name.toLowerCase().includes(q) || h.zone.toLowerCase().includes(q);
+  // Every word typed must appear in the house name, the leader's name or the zone,
+  // so "Thaw Po", "Ballarat" or "po ballarat" all find "Thaw Po Ballarat".
+  const words = q.split(/\s+/).filter(Boolean);
+  const match = h => { const text = `${h.name} ${h.leader || ""} ${h.zone}`.toLowerCase();
+                       return words.every(w => text.includes(w)); };
   const mine = all.filter(h => h.mine && match(h));
   let html = `<div class="card"><h1>📸 ${esc(data.month)} inspection photos</h1>
     <div class="hint">Pick your house, then add a photo of each area.</div>
     <div class="banner warn">⏳ You have <b>${data.due_days} days</b> to send the photos from when you get the link.</div></div>
-    <input type="search" id="q" placeholder="🔍 Find your house" value="${esc(q)}" autocomplete="off">`;
+    <input type="search" id="q" placeholder="🔍 Type your house or house leader's name" value="${esc(q)}" autocomplete="off">
+    <div class="hint" style="margin:6px 2px 10px">If you are <b>SFT</b>, type your region name, e.g. Ballarat, Geelong, Bendigo or Darwin.</div>`;
   if (mine.length) html += `<div class="card"><div class="zone-head" style="padding-top:0">Your house</div>${mine.map(row).join("")}</div>`;
   for (const z of data.zones) {
     const hs = z.houses.filter(h => !h.mine && match(h));
@@ -172,7 +178,7 @@ function drawList() {
     hs.sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
     if (hs.length) html += `<div class="card"><div class="zone-head" style="padding-top:0">📍 ${esc(z.name)}</div>${hs.map(row).join("")}</div>`;
   }
-  if (!all.some(match)) html += `<div class="center">No house called “${esc(q)}”.</div>`;
+  if (!all.some(match)) html += `<div class="center">No house or leader called “${esc(q)}”.<br>If you are SFT, try your region name.</div>`;
   $("app").innerHTML = html;
   const box = $("q");
   box.oninput = () => { q = box.value.trim().toLowerCase(); const pos = box.selectionStart; drawList(); const b = $("q"); b.focus(); b.setSelectionRange(pos, pos); };
