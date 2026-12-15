@@ -149,8 +149,10 @@ function statusTags(h) {
 }
 
 function row(h) {
-  const last = h.last_month ? `Last month: ${h.last_month_symbol} ${esc(h.last_month)}` : "";
-  const who = h.leader ? `👤 ${esc(h.leader)}` : "";
+  // Last month's result is only shown on your own house.
+  const last = h.last_month && h.mine ? `Last month: ${h.last_month_symbol} ${esc(h.last_month)}` : "";
+  // Leaders' names are only shown on your own house; others can still be found by typing a name.
+  const who = h.leader && h.mine ? `👤 ${esc(h.leader)}` : "";
   return `<div class="row" data-house="${h.id}"><div class="main"><div class="name">${esc(h.name)}</div>
     <div class="sub">${[who, last].filter(Boolean).join(" · ")}</div><div>${statusTags(h)}</div></div><span class="chev">›</span></div>`;
 }
