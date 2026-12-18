@@ -37,7 +37,7 @@
   .banner { border-radius: 12px; padding: 10px 12px; margin-top: 10px; font-size: 14px; }
   .banner.warn { background: var(--amber-bg); color: var(--amber); }
   .banner.late { background: var(--red-bg); color: var(--red); }
-  .banner.good { background: var(--green-bg); color: var(--green); }
+  .banner.good { background: var(--purple-bg); color: var(--purple); }
   .banner.wait { background: var(--purple-bg); color: var(--purple); }
   input[type=search] { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
                        background: var(--card); color: var(--text); font: inherit; margin-bottom: 10px; }
@@ -52,7 +52,7 @@
   .tag.online { background: var(--purple-bg); color: var(--purple); }
   .tag.mine { background: var(--green-bg); color: var(--green); }
   .tag.sent { background: var(--purple-bg); color: var(--purple); }
-  .tag.ok { background: var(--green-bg); color: var(--green); }
+  .tag.ok { background: var(--purple-bg); color: var(--purple); }
   .tag.redo { background: var(--amber-bg); color: var(--amber); }
   .tag.draft { background: var(--line); color: var(--text); }
   .progress { height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 10px; }
@@ -86,12 +86,15 @@
   .send button:disabled { opacity: .45; }
   #toast { min-height: 20px; font-size: 14px; padding: 2px 2px 8px; color: var(--green); }
   #toast.bad { color: var(--red); }
+  .practice { max-width: 536px; margin: 10px auto 0; padding: 10px 12px; border-radius: 10px; font-size: 14px;
+              background: var(--amber-bg); color: var(--amber); }
   .center { text-align: center; padding: 40px 16px; color: var(--hint); }
   .done { text-align: center; padding: 40px 16px; }
   .done .big { font-size: 48px; }
 </style>
 </head>
 <body>
+<div class="practice" id="practice" style="display:none">🧪 <b>Practice only.</b> Try anything: your photos stay on your phone and nothing is sent.</div>
 <main id="app"><div class="center">Loading…</div></main>
 <div class="send" id="sendbar" style="display:none"><button id="send">Send the photos</button></div>
 <input type="file" id="file" accept="image/*" multiple style="display:none">
@@ -105,11 +108,72 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const haptic = kind => { try { tg.HapticFeedback.notificationOccurred(kind); } catch (e) {} };
 
+// ---------- practice link (photos.html?practice=1): made-up houses ----------
+// Never talks to the bot: the photos stay on the phone. The areas and monthly
+// close-ups are copied from inspection_photos.py; change both together.
+const PRACTICE = params.get("practice") === "1";
+const P_AREAS = [
+  ["Kitchen", "🍳", ["Stovetop and oven wiped clean", "No dishes left out", "Benches clear and wiped", "Bins emptied", "Floor swept and mopped"]],
+  ["Fridge & Freezer", "🧊", ["Photo with the door open", "No expired food", "No spills or smells", "Food labelled with names", "Freezer not iced up"]],
+  ["Bedrooms", "🛏", ["Every bedroom – in a shared room, each person's bed space", "Floor vacuumed", "No clothes on the floor", "Surfaces dusted", "Bed made", "No rubbish left"]],
+  ["Bathroom & Toilet", "🚿", ["No mould (shower, ceiling, silicone)", "Toilet clean", "Shower and sink clean", "No hair in the drain", "Floor dry and clean"]],
+  ["Living Room", "🛋", ["Tidy, not cluttered", "Floor vacuumed", "Surfaces dusted", "No rubbish left"]],
+  ["Laundry", "🧺", ["Lint filter cleaned", "No clothes left in the machine", "Floor clean", "No detergent spills"]],
+  ["Cleaning Schedule", "📋", ["Up to date for this month", "Being followed", "On display where everyone can see it"]],
+  ["Balcony / Backyard", "🌿", ["No rubbish", "No weeds or overgrown areas", "Floor swept", "Nothing stored outside"]]];
+const P_CLOSEUPS = [
+  [["Range hood & filter", ["Filter free of grease", "Hood surface wiped"]], ["Shower screen & grout", ["No soap scum on the glass", "Grout clean, no mould"]]],
+  [["Inside the microwave", ["No food splatter", "Turntable clean"]], ["Under the beds", ["No dust or rubbish", "Nothing stored that blocks cleaning"]]],
+  [["Fridge door seals", ["No mould or crumbs in the folds", "Seals wiped"]], ["Window tracks & sills", ["No dust, dead bugs or mould", "Sills wiped"]]],
+  [["Inside the oven", ["No burnt-on grease", "Racks and trays clean"]], ["Bathroom exhaust fan", ["Cover free of dust", "Ceiling around it clean"]]],
+  [["Inside kitchen cupboards", ["No crumbs or spills", "No pests or droppings"]], ["Skirting boards & doors", ["Dust wiped off", "No marks on doors"]]],
+  [["Washing machine seal & drawer", ["No mould in the rubber seal", "Detergent drawer clean"]], ["Heater & air con vents", ["Vents dust-free", "Filter cleaned"]]],
+  [["Toilet base & behind", ["No stains around the base", "Floor behind clean"]], ["Light switches & handles", ["No dirty marks", "Wiped clean"]]],
+  [["Under the kitchen sink", ["No leaks or damp", "Tidy, no old rubbish"]], ["Mirrors & glass", ["No streaks or splashes", "Window glass clean"]]],
+  [["Wheelie bins inside", ["Emptied and rinsed", "No smell"]], ["Shower drain close-up", ["No hair or build-up", "Drain cover clean"]]],
+  [["Dish rack or dishwasher", ["No mould or old food", "Filter clean"]], ["Couch & under cushions", ["No crumbs or rubbish", "Fabric clean"]]],
+  [["Pantry shelves", ["No expired food", "Shelves wiped"]], ["Ceiling corners", ["No cobwebs", "No mould spots"]]],
+  [["Stovetop burners close-up", ["No burnt-on food", "Knobs clean"]], ["Inside the bathroom cabinet", ["No spills or old products", "Shelves wiped"]]]];
+let pState = null, pNext = 1;
+function practiceStart() {
+  const now = new Date(), due = new Date(now.getTime() + 7 * 864e5);
+  const day = d => `${d.getDate()} ${d.toLocaleString("en-AU", {month: "short"})}`;
+  const areas = P_AREAS.map(([name, icon, check], a) => ({name, icon, check, closeup: false, required: a === 6, max: a === 2 ? 12 : 6}))
+    .concat(P_CLOSEUPS[now.getMonth()].map(([name, check]) => ({name, icon: "🔍", check, closeup: true, required: true, max: 6})));
+  const base = {online: true, due: day(due), late: false, last_month: null, last_month_symbol: null};
+  pState = {ok: true, month: now.toLocaleString("en-AU", {month: "long", year: "numeric"}), due_days: 7, max_per_area: 6, areas,
+    zones: [{name: "Practice zone", houses: [
+      Object.assign({}, base, {id: 1, name: "Practice House", leader: "You", mine: true, needed: areas.map((_, a) => a), sent: null, drafts: {}}),
+      Object.assign({}, base, {id: 2, name: "Practice House – photos to redo", leader: "Example", mine: false, needed: [0, 3], drafts: {},
+        sent: {status: "incomplete", redo: [0, 3], by: "Example", at: day(now)}})]}]};
+}
+function practice(body) {
+  if (!pState) practiceStart();
+  if (body.action === "list") return JSON.parse(JSON.stringify(pState));
+  const h = pState.zones[0].houses.find(x => x.id === body.house);
+  if (body.action === "add") {
+    const id = "p" + pNext++;
+    (h.drafts[body.area] = h.drafts[body.area] || []).push(id);
+    return {ok: true, id};
+  }
+  if (body.action === "remove") {
+    for (const a of Object.keys(h.drafts)) {
+      h.drafts[a] = h.drafts[a].filter(id => id !== body.id);
+      if (!h.drafts[a].length) delete h.drafts[a];
+    }
+    return {ok: true};
+  }
+  const count = Object.values(h.drafts).reduce((n, ids) => n + ids.length, 0);
+  return {ok: true, text: `Well done! You added ${count} photo${count === 1 ? "" : "s"}. This was only practice, so nothing was sent. `
+    + "For your real photos, open the form from the housing bot in Telegram."};
+}
+
 let data = null, house = null, q = "", areaFor = null, sending = false;
 // Per area: [{id, src, busy}] (src is only known for photos added in this visit).
 let photos = {}, none = new Set();
 
 async function call(body) {
+  if (PRACTICE) return practice(body);
   try {
     const r = await fetch(API, {method: "POST", headers: {"Content-Type": "application/json"},
                                 body: JSON.stringify({initData: tg ? tg.initData : "", photos: body})});
@@ -141,7 +205,7 @@ function statusTags(h) {
   const open = !(h.sent && ["submitted", "completed"].includes(h.sent.status));
   if (h.due && open) t.push(h.late ? `<span class="tag redo">⏰ Was due ${esc(h.due)}</span>` : `<span class="tag mine">📅 Due ${esc(h.due)}</span>`);
   if (h.sent && h.sent.status === "submitted") t.push(`<span class="tag sent">🟣 Sent ${esc(h.sent.at)}, being checked</span>`);
-  if (h.sent && h.sent.status === "completed") t.push(`<span class="tag ok">🟢 Approved</span>`);
+  if (h.sent && h.sent.status === "completed") t.push(`<span class="tag ok">🟣 Approved</span>`);
   if (h.sent && h.sent.status === "incomplete") t.push(`<span class="tag redo">🟠 Redo ${h.sent.redo.length} area${h.sent.redo.length === 1 ? "" : "s"}</span>`);
   const saved = Object.values(h.drafts).reduce((n, ids) => n + ids.length, 0);
   if (saved && !(h.sent && h.sent.status === "completed")) t.push(`<span class="tag draft">📷 ${saved} saved, not sent</span>`);
@@ -207,7 +271,7 @@ function drawHouse() {
   if (s && s.status === "completed") {
     $("sendbar").style.display = "none";
     $("app").innerHTML = `<button class="back" id="back">‹ All houses</button><div class="card"><h1>${esc(h.name)}</h1>
-      <div class="banner good">🟢 This month's photos are approved. Nothing more to send. Thank you! 🙏</div></div>`;
+      <div class="banner good">🟣 This month's photos are approved. Nothing more to send. Thank you! 🙏</div></div>`;
     $("back").onclick = back;
     return;
   }
@@ -368,18 +432,21 @@ $("send").onclick = () => {
     haptic("success");
     $("sendbar").style.display = "none";
     if (tg && tg.BackButton) tg.BackButton.hide();
-    $("app").innerHTML = `<div class="card done"><div class="big">✅</div><h1>Photos sent</h1>
-      <p>${esc(reply.text)}</p><button class="add" id="close">Close</button></div>`;
-    $("close").onclick = () => tg ? tg.close() : load(false);
+    $("app").innerHTML = `<div class="card done"><div class="big">✅</div><h1>${PRACTICE ? "Practice finished" : "Photos sent"}</h1>
+      <p>${esc(reply.text)}</p><button class="add" id="close">${PRACTICE ? "Practise again" : "Close"}</button></div>`;
+    $("close").onclick = () => {
+      if (PRACTICE) { practiceStart(); load(false); } else if (tg) tg.close(); else load(false);
+    };
   };
-  const text = `Send the photos for ${house.name} to the housing team?`;
+  const text = PRACTICE ? "Finish the practice? Nothing will be sent." : `Send the photos for ${house.name} to the housing team?`;
   if (tg && tg.showConfirm && tg.platform !== "unknown") tg.showConfirm(text, go); else go(confirm(text));
 };
 
 // Coming back to the app (e.g. after the camera): pick up anything the team changed.
 document.addEventListener("visibilitychange", () => { if (!document.hidden && data && !house) load(false); });
 
-if (!tg || !tg.initData) {
+if (PRACTICE) { $("practice").style.display = "block"; load(false); }
+else if (!tg || !tg.initData) {
   $("app").innerHTML = `<div class="center">Please open this from Telegram: send /photos to the housing bot.</div>`;
 } else load(false);
 </script>
