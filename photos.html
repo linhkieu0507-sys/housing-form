@@ -70,6 +70,8 @@
   .thumb.busy::after { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.45); }
   .add { margin-top: 10px; width: 100%; padding: 11px; border-radius: 10px; border: 1.5px dashed var(--accent);
          background: none; color: var(--accent); font-weight: 500; }
+  .toomany { margin-top: 8px; font-size: 14px; color: var(--red); }
+  .limit { margin-top: 4px; font-size: 14px; }
   .closeup { margin-top: 6px; display: inline-block; font-size: 13px; padding: 3px 8px; border-radius: 8px;
              background: var(--amber-bg); color: var(--amber); }
   .check { margin-top: 8px; font-size: 14px; color: var(--hint); }
@@ -196,6 +198,15 @@ async function load(keep) {
   drawList();
 }
 
+const maxFor = a => data.areas[a].max || data.max_per_area;
+
+// "1 to 6 photos for each area (Bedrooms: up to 12)"
+function limitText() {
+  const more = data.areas.map((area, a) => [area.name, maxFor(a)]).filter(([, max]) => max !== data.max_per_area);
+  return `1 to ${data.max_per_area} photos for each area`
+    + (more.length ? ` (${more.map(([name, max]) => `${esc(name)}: up to ${max}`).join(", ")})` : "");
+}
+
 const allHouses = () => data.zones.flatMap(z => z.houses.map(h => Object.assign(h, {zone: z.name})));
 
 function statusTags(h) {
@@ -233,7 +244,8 @@ function drawList() {
                        return words.every(w => text.includes(w)); };
   const mine = all.filter(h => h.mine && match(h));
   let html = `<div class="card"><h1>📸 ${esc(data.month)} inspection photos</h1>
-    <div class="hint">Pick your house, then add a photo of each area.</div>
+    <div class="hint">Pick your house, then add photos of each area.</div>
+    <div class="limit">📷 <b>${limitText()}</b></div>
     <div class="banner warn">⏳ You have <b>${data.due_days} days</b> to send the photos from when you get the link.</div></div>
     <input type="search" id="q" placeholder="🔍 Type your house or house leader's name" value="${esc(q)}" autocomplete="off">
     <div class="hint" style="margin:6px 2px 10px">If you are <b>SFT</b>, type your region name, e.g. Ballarat, Geelong, Bendigo or Darwin.</div>`;
@@ -291,7 +303,7 @@ function drawHouse() {
     <div class="card"><h1>🏠 ${esc(h.name)}</h1><div class="hint">${esc(h.zone)}</div>${due}${banner}
       <div class="hint" style="margin-top:10px">${done} of ${needed.length} areas ready</div>
       <div class="progress"><i style="width:${needed.length ? 100 * done / needed.length : 0}%"></i></div>
-      <details class="check"><summary>📸 Photo tips</summary><ul><li>Take new photos this month – re-used ones are flagged</li>
+      <details class="check"><summary>📸 Photo tips</summary><ul><li>${limitText()}</li><li>Take new photos this month – re-used ones are flagged</li>
         <li>Daylight or lights on</li><li>Show the whole area, not one corner</li>
         <li>Use the camera, not screenshots</li></ul></details></div>
     <div id="toast"></div>`;
@@ -299,14 +311,16 @@ function drawHouse() {
     const area = data.areas[a], list = photos[a] || [], skip = none.has(a);
     const count = list.filter(p => p.id).length;
     html += `<div class="card" id="area${a}"><div class="area-head"><span>${area.icon}</span><span class="t">${esc(area.name)}</span>
-      <span class="n ${ready(a) ? "ok" : ""}">${skip ? "✓ Not in this house" : count ? `✓ ${count} photo${count === 1 ? "" : "s"}` : "Needs a photo"}</span></div>`;
+      <span class="n ${ready(a) ? "ok" : ""}">${skip ? "✓ Not in this house" : count ? `✓ ${count} of ${maxFor(a)} photos` : "Needs a photo"}</span></div>`;
+    if (!skip) html += `<div class="limit">📷 ${list.length >= maxFor(a) ? `That's all ${maxFor(a)} photos. To change one, remove it with ✕ first.`
+      : `You can send <b>1 to ${maxFor(a)} photos</b>`}</div>`;
     if (area.closeup && !skip) html += `<div class="closeup">This month's close-up – get close so it fills the photo</div>`;
     if (!skip && area.check && area.check.length) html += `<details class="check" ${list.length ? "" : "open"}>
       <summary>Before the photo, check</summary><ul>${area.check.map(c => `<li>${esc(c)}</li>`).join("")}</ul></details>`;
     if (!skip) {
       if (list.length) html += `<div class="thumbs">${list.map(p => `<div class="thumb ${p.busy ? "busy" : ""}">
           ${p.src ? `<img src="${p.src}" alt="">` : "📷"}${p.id ? `<button class="x" data-remove="${a}:${p.id}" aria-label="Remove">✕</button>` : ""}</div>`).join("")}</div>`;
-      if (list.length < (area.max || data.max_per_area)) html += `<button class="add" data-add="${a}">＋ ${list.length ? "Add more" : "Add photos"}</button>`;
+      if (list.length < maxFor(a)) html += `<button class="add" data-add="${a}">＋ ${list.length ? "Add more" : "Add photos"}</button>`;
     }
     if (area.required && !count) html += `<div class="hint" style="margin-top:8px">Required – every house sends this one.</div>`;
     if (count === 0 && !area.required) html += `<label class="none"><input type="checkbox" data-none="${a}" ${skip ? "checked" : ""}> This house doesn't have this</label>`;
@@ -379,10 +393,9 @@ async function takenDate(file) {
 }
 
 async function addFiles(a, files) {
-  const max = data.areas[a].max || data.max_per_area;
+  const max = maxFor(a);
   const room = max - (photos[a] || []).length;
   const chosen = Array.from(files).slice(0, Math.max(0, room));
-  if (files.length > chosen.length) toast(`Up to ${max} photos for this area. I added the first ${chosen.length}.`, true);
   none.delete(a);
   for (const file of chosen) {
     const p = {busy: true};
@@ -396,6 +409,13 @@ async function addFiles(a, files) {
     if (reply.ok) p.id = reply.id;
     else { photos[a].splice(photos[a].indexOf(p), 1); toast(reply.text, true); haptic("error"); }
     redraw();
+  }
+  // Last, and by the area's photos, so it stays and is seen.
+  if (files.length > chosen.length) {
+    const note = document.createElement("div");
+    note.className = "toomany";
+    note.textContent = `Only ${max} photos fit here, so ${files.length - chosen.length} of the ones you chose weren't added.`;
+    $("area" + a).append(note);
   }
 }
 
