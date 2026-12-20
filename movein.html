@@ -55,8 +55,25 @@
   .err { color: var(--error); font-size: 13px; margin-top: 6px; display: none; }
   .field.bad .err { display: block; }
   .field.bad input, .field.bad .chip, .field.bad textarea { border-color: var(--error); }
-  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .three label { font-weight: 400; font-size: 13px; color: var(--hint); }
+  .step { display: none; }
+  .step.on { display: block; }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 12px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .soft { font-weight: 400; color: var(--hint); }
+  select { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid transparent;
+           border-radius: 10px; padding: 10px 8px; min-height: 44px; outline: none; }
+  select:focus { border-color: var(--accent); }
+  .amount { display: grid; grid-template-columns: minmax(0, 1fr) 148px; gap: 8px; }
+  .sum { font-size: 14px; font-weight: 600; margin-top: 6px; }
+  .sum:empty { display: none; }
+  .total + .note { margin: 0 0 12px; }
+  .total { display: flex; justify-content: space-between; gap: 12px; }
+  .head { display: flex; justify-content: space-between; align-items: center; }
+  .change { border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; min-height: 44px; padding: 0 0 0 16px; cursor: pointer; }
+  .row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; padding: 5px 0; font-size: 15px; }
+  .row span:first-child { color: var(--hint); }
+  .row span:last-child { overflow-wrap: anywhere; white-space: pre-line; }
+  #prev { border: 0; background: none; color: var(--accent); font: inherit; min-height: 44px; padding: 0 4px; cursor: pointer; }
   [hidden] { display: none !important; }
   #send { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 528px; margin: 0 auto; min-height: 50px;
           border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-text); font: inherit;
@@ -76,122 +93,140 @@
   <header>
     <div class="icon">🏠</div>
     <h1>Move-In Application</h1>
-    <p>Complete all fields carefully. This helps the housing team review your application fairly and quickly. Only the person who approves it sees your answers.</p>
+    <p id="intro">Takes about 5 minutes. Have your rent amount and your usual pay ready. Only the person who approves it sees your answers.</p>
+    <div id="progress" hidden><div class="bar"><i id="bar"></i></div><div class="note" id="where"></div></div>
   </header>
 
-  <section>
-    <div class="field" data-need="chips:confirmed"><span class="label">Do you already have a confirmed place to move into?</span>
-      <div class="chips" data-name="confirmed"><button class="chip" type="button" value="yes">Yes</button><button class="chip" type="button" value="no">No</button></div>
-      <div class="err">Please choose one</div></div>
-  </section>
-
-  <section id="not_yet" hidden>
-    <h2>Not yet</h2>
-    <p>This form is only for people who have already confirmed a house. If you are still looking for a place, please talk to your group leader or the housing team. You can close this page now.</p>
-  </section>
-
-  <div id="rest" hidden>
-  <section>
-    <h2>Personal details</h2>
-    <div class="field" data-need="chips:moving_from"><span class="label">Are you currently living in a house managed by Melbourne Church?</span>
-      <div class="chips list" data-name="moving_from"><button class="chip" type="button" value="another">Yes, I'm moving from one church house to another</button><button class="chip" type="button" value="first">No, this is my first time moving in</button></div>
-      <div class="err">Please choose one</div></div>
-    <div class="field" data-need><label for="name">Full name</label>
-      <input id="name" type="text" maxlength="60" autocomplete="name" placeholder="John Smith"><div class="err">Please enter your full name</div></div>
-    <div class="field" data-need="phone"><label for="phone">Contact number</label>
-      <input id="phone" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="0412 345 678"><div class="err">Please enter a phone number</div></div>
-    <div class="field" data-need><label for="group">Department / Group</label>
-      <input id="group" type="text" maxlength="60" placeholder="D1 / G1 or SFT West"><div class="err">Please enter your department or group</div></div>
-    <div class="field" data-need="date"><label for="move_in">Expected move-in date</label>
-      <input id="move_in" type="date">
-      <div class="note">Submit at least 7 days before you move in. You can't move in until you're approved.</div>
-      <div class="warn" id="soon">That's less than 7 days away. Please also contact the housing team.</div>
-      <div class="err">Please choose a date from today on</div></div>
-  </section>
-
-  <section>
-    <h2>Housing details</h2>
-    <div class="field" data-need="leader"><label for="leader">Who is the new house leader?</label>
-      <input id="leader" type="text" maxlength="60" placeholder="John Smith">
-      <div class="note">Name only. If you're unsure, check with your housemates. Don't write NA or Unknown.</div>
-      <div class="err">Please enter the house leader's name</div></div>
-    <div class="field" data-need="chips:gender"><span class="label">Are you moving into a male or female house?</span>
-      <div class="chips" data-name="gender"><button class="chip" type="button" value="Male">🚹 Male</button><button class="chip" type="button" value="Female">🚺 Female</button></div>
-      <div class="err">Please choose one</div></div>
-    <div class="field" data-need="number"><label for="rent">Your rent per month at the NEW house</label>
-      <div class="money"><span>$</span><input id="rent" type="number" inputmode="numeric" min="1" max="20000" placeholder="520"></div>
-      <div class="note">Only what you will personally pay at the new house, per month.</div>
-      <div class="err">Please enter your monthly rent</div></div>
-    <div class="field" data-need><label for="reason">Reason for moving into this house</label>
-      <textarea id="reason" maxlength="500"></textarea><div class="err">Please give a short reason</div></div>
-  </section>
-
-  <section>
-    <h2>Financial details</h2>
-    <div class="note">Your job and income help us understand your financial situation.</div>
-    <div class="field" data-need="multi:work"><span class="label">What is your work / study situation? <span style="font-weight:400;color:var(--hint)">Tick all that apply</span></span>
-      <div class="chips list" data-name="work" data-multi>
-        <button class="chip" type="button" value="Full-time employed">Full-time employed</button>
-        <button class="chip" type="button" value="Part-time employed">Part-time employed</button>
-        <button class="chip" type="button" value="Casual worker">Casual worker</button>
-        <button class="chip" type="button" value="Full-time student">Full-time student</button>
-        <button class="chip" type="button" value="Part-time student">Part-time student</button>
-        <button class="chip" type="button" value="Unemployed">Unemployed</button>
-        <button class="chip" type="button" value="Receiving Centrelink">Receiving Centrelink</button>
-      </div><div class="err">Please tick at least one</div></div>
-    <div class="field" data-need="chips:income"><span class="label">What is your TOTAL income for ONE MONTH?</span>
-      <div class="note" style="margin:0 0 8px">Add together work, Centrelink and family support. Weekly × 4.33, fortnightly × 2.17.</div>
-      <div class="chips list" data-name="income">
-        <button class="chip" type="button" value="0">$0 – $300 a month</button>
-        <button class="chip" type="button" value="1">$301 – $600 a month</button>
-        <button class="chip" type="button" value="2">$601 – $900 a month</button>
-        <button class="chip" type="button" value="3">$901 – $1,200 a month</button>
-        <button class="chip" type="button" value="4">$1,201 – $1,500 a month</button>
-        <button class="chip" type="button" value="5">$1,501 – $2,000 a month</button>
-        <button class="chip" type="button" value="6">$2,001 – $3,000 a month</button>
-        <button class="chip" type="button" value="7">Over $3,000 a month</button>
-      </div><div class="err">Please choose one</div></div>
-    <div class="field" data-need="chips:other_income"><span class="label">Do you receive any income other than your job?</span>
-      <div class="note" style="margin:0 0 8px">For example, Centrelink or family support.</div>
-      <div class="chips" data-name="other_income"><button class="chip" type="button" value="yes">Yes</button><button class="chip" type="button" value="no">No</button></div>
-      <div class="err">Please choose one</div></div>
-    <div class="field" id="other_box" data-need="others" hidden><span class="label">How much per month from each?</span>
-      <div class="three">
-        <div><label for="centrelink">Centrelink</label><div class="money"><span>$</span><input id="centrelink" type="number" inputmode="numeric" min="0" placeholder="0"></div></div>
-        <div><label for="family">Family</label><div class="money"><span>$</span><input id="family" type="number" inputmode="numeric" min="0" placeholder="0"></div></div>
-        <div><label for="other">Other</label><div class="money"><span>$</span><input id="other" type="number" inputmode="numeric" min="0" placeholder="0"></div></div>
-      </div>
-      <div class="note">These should already be in your total monthly income.</div>
-      <div class="err">Please enter at least one amount</div></div>
-  </section>
-
-  <section>
-    <h2>Bond and agreement</h2>
-    <div class="note">The bond is 2 months' rent. It protects the house from damage and unpaid rent. If you don't pay a bond to a rental agency, you pay it to the house leader.</div>
-    <div class="field" data-need="chips:bond"><span class="label">Can you pay the 2-month bond? <span id="bond_amount" style="font-weight:400;color:var(--hint)"></span></span>
-      <div class="chips list" data-name="bond"><button class="chip" type="button" value="full">Yes, I can pay in full</button><button class="chip" type="button" value="plan">I want a payment plan</button><button class="chip" type="button" value="info">I need more information</button></div>
-      <div class="err">Please choose one</div></div>
-    <div class="field" id="plan_box" data-need="plan" hidden><label for="plan">Your proposed payment plan</label>
-      <textarea id="plan" maxlength="300" placeholder="$100 every 2 weeks, starting 01/08"></textarea><div class="err">Please describe your plan</div></div>
-    <div class="field" id="question_box" data-need="question" hidden><label for="question">What would you like to know about the bond?</label>
-      <textarea id="question" maxlength="300"></textarea>
-      <div class="note">The housing team will follow up. Your application won't be approved until the bond is sorted.</div>
-      <div class="err">Please write your question</div></div>
-  </section>
-
-  <section>
-    <h2>Declaration</h2>
-    <div class="field" data-need="declare"><span class="label">Please read and tick every statement</span>
-      <label class="check"><input type="checkbox" class="declare"> I can't move in until Melbourne Church approves this application. Approval from my group or department leader is not enough.</label>
-      <label class="check"><input type="checkbox" class="declare"> All the information I have given is true and complete. My approval may be withdrawn if it is not.</label>
-      <label class="check"><input type="checkbox" class="declare"> My application may be rejected if I don't give enough financial information.</label>
-      <label class="check"><input type="checkbox" class="declare"> I will reply to the housing team within 48 hours, or my application may be closed.</label>
-      <label class="check"><input type="checkbox" class="declare"> If approved, I will follow the rules and responsibilities of the shared house.</label>
-      <div class="err">Please tick every statement</div></div>
-  </section>
+  <div class="step" data-title="Before you start">
+    <section>
+      <div class="field" data-need="chips:confirmed"><span class="label">Has a house leader already agreed to you moving in?</span>
+        <div class="chips list" data-name="confirmed"><button class="chip" type="button" value="yes">Yes, I have a confirmed place</button><button class="chip" type="button" value="no">No, I'm still looking</button></div>
+        <div class="err">Please choose one</div></div>
+    </section>
+    <section id="not_yet" hidden>
+      <h2>Not yet</h2>
+      <p>This form is for people who already have a confirmed place. Please talk to your group leader or the housing team about finding one, then come back to this link.</p>
+    </section>
   </div>
 
-  <button id="send" type="button">Send for approval</button>
+  <div class="step" data-title="About you">
+    <section>
+      <div class="field" data-need><label for="name">Your full name</label>
+        <input id="name" type="text" maxlength="60" autocomplete="name" placeholder="John Smith"><div class="err">Please enter your full name</div></div>
+      <div class="field" data-need="phone"><label for="phone">Your phone number</label>
+        <input id="phone" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="0412 345 678"><div class="err">Please enter a full phone number</div></div>
+      <div class="field" data-need><label for="group">Your department and group</label>
+        <input id="group" type="text" maxlength="60" placeholder="D1 / G1 or SFT West"><div class="err">Please enter your department and group</div></div>
+      <div class="field" data-need="chips:moving_from"><span class="label">Do you live in a Melbourne Church house now?</span>
+        <div class="chips list" data-name="moving_from"><button class="chip" type="button" value="another">Yes, I'm changing houses</button><button class="chip" type="button" value="first">No, this is my first church house</button></div>
+        <div class="err">Please choose one</div></div>
+    </section>
+  </div>
+
+  <div class="step" data-title="Your new house">
+    <section>
+      <div class="field" data-need="leader"><label for="leader">Who is the house leader there?</label>
+        <input id="leader" type="text" maxlength="60" placeholder="Peter Lee">
+        <div class="note">Not sure? Ask one of the housemates.</div>
+        <div class="err">Please enter the house leader's name</div></div>
+      <div class="field" data-need="chips:gender"><span class="label">Is it a male or female house?</span>
+        <div class="chips" data-name="gender"><button class="chip" type="button" value="Male">🚹 Male</button><button class="chip" type="button" value="Female">🚺 Female</button></div>
+        <div class="err">Please choose one</div></div>
+      <div class="field" data-need="date"><label for="move_in">When do you want to move in?</label>
+        <input id="move_in" type="date">
+        <div class="note">Please apply at least 7 days before. You can't move in until you're approved.</div>
+        <div class="warn" id="soon">That's less than 7 days away. You can still apply, but please also contact the housing team.</div>
+        <div class="err">Please choose today or a later date</div></div>
+      <div class="field" data-need><label for="reason">Why are you moving to this house?</label>
+        <textarea id="reason" maxlength="500" placeholder="For example: closer to work, or my lease is ending"></textarea><div class="err">Please give a short reason</div></div>
+    </section>
+  </div>
+
+  <div class="step" data-title="Rent and income">
+    <section>
+      <div class="field" data-need="rent"><label for="rent">How much rent will you pay at the new house?</label>
+        <div class="amount"><div class="money"><span>$</span><input id="rent" type="number" inputmode="decimal" min="1" placeholder="0"></div>
+          <select id="rent_per" aria-label="How often you pay rent"><option value="month">a month</option><option value="fortnight">a fortnight</option><option value="week">a week</option></select></div>
+        <div class="note">Your share only, not the whole house.</div>
+        <div class="sum" id="rent_sum"></div>
+        <div class="err">Please enter your rent</div></div>
+      <div class="field" data-need="multi:work"><span class="label">Do you work or study? <span class="soft">Tick all that apply</span></span>
+        <div class="chips list" data-name="work" data-multi>
+          <button class="chip" type="button" value="Full-time employed">Full-time job</button>
+          <button class="chip" type="button" value="Part-time employed">Part-time job</button>
+          <button class="chip" type="button" value="Casual worker">Casual job</button>
+          <button class="chip" type="button" value="Full-time student">Full-time student</button>
+          <button class="chip" type="button" value="Part-time student">Part-time student</button>
+          <button class="chip" type="button" value="Unemployed">Not working at the moment</button>
+        </div><div class="err">Please tick at least one</div></div>
+    </section>
+    <section id="income_box" hidden>
+      <h2>Money you receive</h2>
+      <div class="note">Enter each amount the way you get it. We'll work out the monthly total.</div>
+      <div class="field" id="job_box" data-need="job" hidden><label for="job">Pay from your job, after tax</label>
+        <div class="amount"><div class="money"><span>$</span><input id="job" type="number" inputmode="decimal" min="0" placeholder="0"></div>
+          <select id="job_per" aria-label="How often you are paid"><option value="week">a week</option><option value="fortnight">a fortnight</option><option value="month">a month</option></select></div>
+        <div class="note">If it changes, use a usual amount. Add your jobs together if you have more than one.</div>
+        <div class="err">Please enter your usual pay</div></div>
+      <div class="field" data-need="extra"><label for="centrelink">Centrelink <span class="soft">Leave empty if none</span></label>
+        <div class="amount"><div class="money"><span>$</span><input id="centrelink" type="number" inputmode="decimal" min="0" placeholder="0"></div>
+          <select id="centrelink_per" aria-label="How often you get Centrelink"><option value="fortnight">a fortnight</option><option value="week">a week</option><option value="month">a month</option></select></div>
+        <div class="err">Please check this amount</div></div>
+      <div class="field" data-need="extra"><label for="family">Family support <span class="soft">Leave empty if none</span></label>
+        <div class="amount"><div class="money"><span>$</span><input id="family" type="number" inputmode="decimal" min="0" placeholder="0"></div>
+          <select id="family_per" aria-label="How often you get family support"><option value="month">a month</option><option value="fortnight">a fortnight</option><option value="week">a week</option></select></div>
+        <div class="err">Please check this amount</div></div>
+      <div class="field" data-need="extra"><label for="other">Anything else <span class="soft">Leave empty if none</span></label>
+        <div class="amount"><div class="money"><span>$</span><input id="other" type="number" inputmode="decimal" min="0" placeholder="0"></div>
+          <select id="other_per" aria-label="How often you get it"><option value="month">a month</option><option value="fortnight">a fortnight</option><option value="week">a week</option></select></div>
+        <div class="err">Please check this amount</div></div>
+      <div class="field" id="none_box" data-need="none" hidden>
+        <label class="check"><input type="checkbox" id="no_income"> I have no income at the moment</label>
+        <div class="err">Please enter an amount above, or tick this</div></div>
+      <div class="field total" id="total_box"><span>Total income</span><b id="total"></b></div>
+    </section>
+  </div>
+
+  <div class="step" data-title="Bond">
+    <section>
+      <div class="field total"><span>Your bond (2 months' rent)</span><b id="bond_amount"></b></div>
+      <div class="note">The bond covers damage and unpaid rent. You pay it to the rental agency, or to the house leader if there is no agency bond.</div>
+      <div class="field" data-need="chips:bond"><span class="label">How would you like to pay it?</span>
+        <div class="chips list" data-name="bond"><button class="chip" type="button" value="full">All at once</button><button class="chip" type="button" value="plan">In smaller payments</button><button class="chip" type="button" value="info">I have a question first</button></div>
+        <div class="err">Please choose one</div></div>
+      <div id="plan_box" hidden>
+        <div class="field" data-need="plan_amount"><label for="plan_amount">How much can you pay each time?</label>
+          <div class="amount"><div class="money"><span>$</span><input id="plan_amount" type="number" inputmode="decimal" min="1" placeholder="0"></div>
+            <select id="plan_per" aria-label="How often you will pay"><option value="week">every week</option><option value="fortnight" selected>every fortnight</option><option value="month">every month</option></select></div>
+          <div class="err">Please enter an amount, up to your full bond</div></div>
+        <div class="field" data-need="plan_start"><label for="plan_start">First payment on</label>
+          <input id="plan_start" type="date">
+          <div class="sum" id="plan_sum"></div>
+          <div class="err">Please choose today or a later date</div></div>
+      </div>
+      <div class="field" id="question_box" data-need hidden><label for="question">What is your question?</label>
+        <textarea id="question" maxlength="300"></textarea>
+        <div class="note">The housing team will contact you. You can't be approved until the bond is sorted out.</div>
+        <div class="err">Please write your question</div></div>
+    </section>
+  </div>
+
+  <div class="step" data-title="Check and send">
+    <div id="review"></div>
+    <section>
+      <h2>Please agree to each one</h2>
+      <div class="field" data-need="declare">
+        <label class="check"><input type="checkbox" class="declare"> I won't move in until Melbourne Church approves this application. Approval from my group or department leader is not enough.</label>
+        <label class="check"><input type="checkbox" class="declare"> Everything I've written is true and complete. My approval may be withdrawn if it is not.</label>
+        <label class="check"><input type="checkbox" class="declare"> My application may be rejected if I don't give enough financial information.</label>
+        <label class="check"><input type="checkbox" class="declare"> I'll reply to the housing team within 48 hours, or my application may be closed.</label>
+        <label class="check"><input type="checkbox" class="declare"> If approved, I'll follow the rules and responsibilities of the shared house.</label>
+        <div class="err">Please tick every statement</div></div>
+    </section>
+  </div>
+
+  <button id="prev" type="button" hidden>‹ Back</button>
+  <button id="send" type="button">Next</button>
 </main>
 
 <div id="done">
@@ -214,97 +249,181 @@
     ? "https://168-138-12-126.sslip.io/test/form" : "https://168-138-12-126.sslip.io/live/form";
   const start = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || params.get("from") || "";
   const $ = (id) => document.getElementById(id);
-  const label = "Send for approval";
+  const val = (id) => $(id).value.trim();
+  const dollars = (n) => "$" + n.toLocaleString("en-AU");
 
   if (tg) { document.documentElement.classList.add("tg"); tg.ready(); tg.expand(); }
 
-  const picked = {};
+  const JOBS = ["Full-time employed", "Part-time employed", "Casual worker"];
+  // Ticking one of these unticks the others it can't go with.
+  const CLASH = { "Unemployed": JOBS, "Full-time student": ["Part-time student"], "Part-time student": ["Full-time student"] };
+  JOBS.forEach((j) => { CLASH[j] = ["Unemployed"]; });
+
+  const picked = { work: [] };
   document.querySelectorAll(".chips").forEach((group) => {
-    const multi = group.hasAttribute("data-multi");
-    if (multi) picked[group.dataset.name] = [];
+    const name = group.dataset.name, multi = group.hasAttribute("data-multi");
     group.addEventListener("click", (ev) => {
       const chip = ev.target.closest(".chip");
       if (!chip) return;
-      const name = group.dataset.name;
       if (multi) {
-        const list = picked[name], i = list.indexOf(chip.value);
-        if (i >= 0) list.splice(i, 1); else list.push(chip.value);
-        chip.setAttribute("aria-pressed", String(i < 0));
-      } else {
-        picked[name] = chip.value;
-        group.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
-      }
+        picked[name] = picked[name].includes(chip.value) ? picked[name].filter((v) => v !== chip.value)
+          : picked[name].filter((v) => !(CLASH[chip.value] || []).includes(v)).concat(chip.value);
+      } else picked[name] = chip.value;
+      group.querySelectorAll(".chip").forEach((c) =>
+        c.setAttribute("aria-pressed", String(multi ? picked[name].includes(c.value) : c === chip)));
       group.closest(".field").classList.remove("bad");
       if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
       update();
     });
   });
-  document.querySelectorAll("input, textarea").forEach((el) => {
-    el.addEventListener("input", () => { const f = el.closest(".field"); if (f) f.classList.remove("bad"); update(); });
-    el.addEventListener("change", update);
-  });
+  document.querySelectorAll("input, textarea, select").forEach((el) => ["input", "change"].forEach((type) =>
+    el.addEventListener(type, () => { const f = el.closest(".field"); if (f) f.classList.remove("bad"); update(); })));
 
-  const val = (id) => $(id).value.trim();
-  const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-  $("move_in").min = today();
+  const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const today = () => iso(new Date());
+  const niceDate = (s) => new Date(s + "T12:00").toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
+  $("move_in").min = $("plan_start").min = today();
+
+  // Every amount is turned into whole dollars a month.
+  const PER_MONTH = { week: 52 / 12, fortnight: 26 / 12, month: 1 };
+  const monthly = (id) => Math.round((Number(val(id)) || 0) * PER_MONTH[$(id + "_per").value]);
+  const hasJob = () => picked.work.some((w) => JOBS.includes(w));
+  const job = () => hasJob() ? monthly("job") : 0;
+  const total = () => job() + monthly("centrelink") + monthly("family") + monthly("other");
+  const bond = () => monthly("rent") * 2;
+  const BAND_TOPS = [300, 600, 900, 1200, 1500, 2000, 3000];        // same bands as INCOME in movein.py
+  const band = (n) => { const i = BAND_TOPS.findIndex((top) => n <= top); return i < 0 ? BAND_TOPS.length : i; };
+
+  function planText() {
+    const each = Number(val("plan_amount")), from = val("plan_start");
+    if (!(each > 0) || !from || each > bond()) return "";
+    const n = Math.ceil(bond() / each);
+    return `${dollars(each)} every ${$("plan_per").value} from ${niceDate(from)} (${n} payment${n === 1 ? "" : "s"})`;
+  }
+
+  const steps = [...document.querySelectorAll(".step")], LAST = steps.length - 1;
+  let at = 0, fixing = false;        // fixing: came from "Change" on the last step
 
   function update() {
-    const no = picked.confirmed === "no";
-    $("not_yet").hidden = !no;
-    $("rest").hidden = picked.confirmed !== "yes";
-    $("other_box").hidden = picked.other_income !== "yes";
+    $("not_yet").hidden = picked.confirmed !== "no";
+    $("income_box").hidden = !picked.work.length;
+    $("job_box").hidden = !hasJob();
+    const all = total();
+    $("none_box").hidden = hasJob() || all > 0;
+    $("total_box").hidden = all <= 0;
+    $("total").textContent = `${dollars(all)} a month`;
+    $("rent_sum").textContent = monthly("rent") && $("rent_per").value !== "month" ? `= ${dollars(monthly("rent"))} a month` : "";
+    $("bond_amount").textContent = dollars(bond());
     $("plan_box").hidden = picked.bond !== "plan";
     $("question_box").hidden = picked.bond !== "info";
-    const rent = Number(val("rent"));
-    $("bond_amount").textContent = rent > 0 ? `(yours: $${(rent * 2).toLocaleString()})` : "";
+    $("plan_sum").textContent = planText();
     const when = val("move_in");
-    $("soon").style.display = when && (new Date(when) - new Date(today())) / 864e5 < 7 ? "block" : "none";
-    const ready = picked.confirmed === "yes";
-    $("send").style.display = ready ? "" : "none";
-    if (tg) { if (ready) tg.MainButton.show(); else tg.MainButton.hide(); }
+    $("soon").style.display = when >= today() && (new Date(when) - new Date(today())) / 864e5 < 7 ? "block" : "none";
+    const stuck = at === 0 && picked.confirmed !== "yes";
+    const text = at === LAST ? "Send for approval" : fixing ? "Save and go back" : "Next";
+    $("send").style.display = stuck ? "none" : ""; $("send").textContent = text;
+    if (tg) { tg.MainButton.setText(text); if (stuck) tg.MainButton.hide(); else tg.MainButton.show(); }
+  }
+
+  function go(n) {
+    at = n;
+    if (at === LAST) { fixing = false; review(); }
+    steps.forEach((s, i) => s.classList.toggle("on", i === at));
+    $("intro").hidden = at > 0;
+    $("progress").hidden = at === 0;
+    $("bar").style.width = `${at / LAST * 100}%`;
+    $("where").textContent = `Step ${at} of ${LAST}: ${steps[at].dataset.title}`;
+    $("prev").hidden = at === 0 || !!(tg && tg.BackButton);
+    if (tg && tg.BackButton) { if (at) tg.BackButton.show(); else tg.BackButton.hide(); }
+    update();
+    window.scrollTo(0, 0);
+  }
+
+  function review() {
+    const d = collect();
+    const chip = (name) => { const c = document.querySelector(`.chips[data-name=${name}] .chip[aria-pressed=true]`); return c ? c.textContent : ""; };
+    const work = [...document.querySelectorAll(".chips[data-name=work] .chip[aria-pressed=true]")].map((c) => c.textContent).join(", ");
+    const parts = [["job", d.job], ["Centrelink", d.centrelink], ["family", d.family], ["other", d.other]]
+      .filter((p) => p[1]).map(([k, n]) => `${k} ${dollars(n)}`);
+    const rows = {
+      1: [["Name", d.name], ["Phone", d.phone], ["Group", d.group], ["Church house now", chip("moving_from")]],
+      2: [["House leader", d.leader], ["House", d.gender], ["Move-in date", d.move_in && niceDate(d.move_in)], ["Reason", d.reason]],
+      3: [["Rent", `${dollars(d.rent)} a month`], ["Work or study", work],
+          ["Income", total() ? `${dollars(total())} a month` + (parts.length > 1 ? ` (${parts.join(", ")})` : "") : "None at the moment"]],
+      4: [["Bond", dollars(bond())], ["Paying", d.plan || chip("bond")]].concat(d.question ? [["Question", d.question]] : []),
+    };
+    $("review").replaceChildren(...Object.entries(rows).map(([n, list]) => {
+      const box = document.createElement("section"), head = document.createElement("div"), h = document.createElement("h2"), b = document.createElement("button");
+      head.className = "head"; h.textContent = steps[n].dataset.title;
+      b.type = "button"; b.className = "change"; b.textContent = "Change"; b.setAttribute("aria-label", `Change ${h.textContent}`);
+      b.addEventListener("click", () => { fixing = true; go(Number(n)); });
+      head.append(h, b); box.append(head);
+      list.forEach(([k, v]) => {
+        const row = document.createElement("div"), key = document.createElement("span"), value = document.createElement("span");
+        row.className = "row"; key.textContent = k; value.textContent = v; row.append(key, value); box.append(row);
+      });
+      return box;
+    }));
   }
 
   function collect() {
+    const centrelink = monthly("centrelink"), family = monthly("family"), other = monthly("other");
     return {
       confirmed: picked.confirmed, moving_from: picked.moving_from, name: val("name"), phone: val("phone"),
       group: val("group"), move_in: val("move_in"), leader: val("leader"), gender: picked.gender,
-      rent: val("rent"), reason: val("reason"), work: picked.work.slice(),
-      income: picked.income === undefined ? undefined : Number(picked.income),
-      other_income: picked.other_income, centrelink: val("centrelink"), family: val("family"), other: val("other"),
-      bond: picked.bond, plan: val("plan"), question: val("question"),
+      rent: monthly("rent"), reason: val("reason"),
+      work: picked.work.concat(centrelink ? ["Receiving Centrelink"] : []),
+      job: job(), centrelink, family, other, no_income: total() === 0 && $("no_income").checked,
+      income: band(total()), other_income: centrelink || family || other ? "yes" : "no",
+      bond: picked.bond, plan: picked.bond === "plan" ? planText() : "", question: picked.bond === "info" ? val("question") : "",
       declarations: [...document.querySelectorAll(".declare")].map((c) => c.checked),
     };
   }
 
-  function check(d) {
+  function check(step) {
     let first = null;
-    document.querySelectorAll("[data-need]").forEach((f) => {
+    step.querySelectorAll("[data-need]").forEach((f) => {
       if (f.closest("[hidden]")) { f.classList.remove("bad"); return; }
-      const need = f.dataset.need;
+      const need = f.dataset.need, box = f.querySelector("input, textarea"), typed = box ? box.value.trim() : "";
+      const amount = (id, least) => !$(id).validity.badInput && Number(val(id)) >= 0 && monthly(id) >= least && monthly(id) <= 20000;
       let ok;
       if (need.startsWith("chips:")) ok = picked[need.slice(6)] !== undefined;
       else if (need.startsWith("multi:")) ok = picked[need.slice(6)].length > 0;
-      else if (need === "phone") ok = /^\d{8,12}$/.test(d.phone.replace(/\D/g, ""));
-      else if (need === "date") ok = !!d.move_in && d.move_in >= today();
-      else if (need === "number") ok = Number(d.rent) > 0;
-      else if (need === "leader") ok = !!d.leader && !/^(na|n\/a|unknown|-)$/i.test(d.leader);
-      else if (need === "others") ok = Number(d.centrelink) > 0 || Number(d.family) > 0 || Number(d.other) > 0;
-      else if (need === "declare") ok = d.declarations.every(Boolean);
-      else ok = !!f.querySelector("input, textarea").value.trim();
+      else if (need === "phone") ok = /^\d{8,12}$/.test(typed.replace(/\D/g, ""));
+      else if (need === "date" || need === "plan_start") ok = !!typed && typed >= today();
+      else if (need === "rent" || need === "job") ok = amount(need, 1);
+      else if (need === "extra") ok = amount(box.id, 0);
+      else if (need === "none") ok = $("no_income").checked;
+      else if (need === "plan_amount") ok = Number(typed) >= 1 && Number(typed) <= bond();
+      else if (need === "leader") ok = !!typed && !/^(na|n\/a|unknown|-)$/i.test(typed);
+      else if (need === "declare") ok = [...document.querySelectorAll(".declare")].every((c) => c.checked);
+      else ok = !!typed;
       f.classList.toggle("bad", !ok);
       if (!ok && !first) first = f;
     });
     if (first) {
-      first.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (step === steps[at]) first.scrollIntoView({ behavior: "smooth", block: "center" });
       if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("error");
     }
     return !first;
   }
 
+  function next() {
+    if (at === LAST) return send();
+    if (!check(steps[at])) return;
+    if (document.activeElement) document.activeElement.blur();
+    go(fixing ? LAST : at + 1);
+  }
+  function prev() {
+    if ($("done").style.display === "block") return;
+    if (!fixing) return at && go(at - 1);
+    if (check(steps[at])) go(LAST);
+  }
+
   function show(icon, title, note) {
     $("form").style.display = "none"; $("done").style.display = "block";
     $("done_icon").textContent = icon; $("done_title").textContent = title; $("done_note").textContent = note;
-    if (tg) tg.MainButton.hide();
+    if (tg) { tg.MainButton.hide(); if (tg.BackButton) tg.BackButton.hide(); }
     window.scrollTo(0, 0);
   }
 
@@ -319,8 +438,11 @@
 
   let sending = false;
   async function send() {
+    if (sending) return;
+    // An earlier step can go out of date, e.g. a lower rent makes the plan's payment too big.
+    const wrong = steps.findIndex((s) => !check(s));
+    if (wrong >= 0) { if (wrong !== LAST) { fixing = true; go(wrong); } return; }
     const d = collect();
-    if (sending || !check(d)) return;
     if (!tg || !tg.initData) {
       show("✅", "Preview", "Opened outside Telegram, so nothing was sent. Open the link in Telegram to apply.");
       $("preview").style.display = "block"; $("preview").textContent = JSON.stringify(d, null, 2);
@@ -353,15 +475,16 @@
   $("close").addEventListener("click", () => tg && tg.close());
   $("back").addEventListener("click", () => {
     $("done").style.display = "none"; $("form").style.display = "block"; $("back").style.display = "none";
-    if (tg) tg.MainButton.show();
+    go(LAST);
   });
-  $("send").addEventListener("click", send);
+  $("send").addEventListener("click", next);
+  $("prev").addEventListener("click", prev);
   if (tg) {
-    tg.MainButton.setText(label);
-    tg.MainButton.onClick(send);
+    tg.MainButton.onClick(next);
+    if (tg.BackButton) tg.BackButton.onClick(prev);
     tg.enableClosingConfirmation && tg.enableClosingConfirmation();
   }
-  update();
+  go(0);
 </script>
 </body>
 </html>
