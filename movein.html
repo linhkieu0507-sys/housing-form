@@ -93,7 +93,7 @@
   <header>
     <div class="icon">🏠</div>
     <h1>Move-In Application</h1>
-    <p id="intro">Takes about 5 minutes. Have your rent amount and your usual pay ready. Only the person who approves it sees your answers. Your group leader is only told if it's approved or not.</p>
+    <p id="intro">Takes about 5 minutes. Have your rent amount and your usual pay ready. Only the Serving Department Leader and two housing admins see your answers. Your group leader is only told if it's approved or not.</p>
     <div id="progress" hidden><div class="bar"><i id="bar"></i></div><div class="note" id="where"></div></div>
   </header>
 
@@ -125,14 +125,14 @@
 
   <div class="step" data-title="Your new house">
     <section>
-      <div class="field" id="house_box" data-need="house" hidden><label for="house">Who is the house leader there?</label>
-        <select id="house"></select>
-        <div class="note" id="house_zone">Houses are listed by zone. Not sure? Ask one of the housemates.</div>
-        <div class="err">Please choose the house leader</div></div>
-      <div class="field" id="leader_box" data-need="leader"><label for="leader" id="leader_label">Who is the house leader there?</label>
-        <input id="leader" type="text" maxlength="60" placeholder="Peter Lee">
+      <div class="field" data-need="leader"><label for="leader">Who is the house leader there?</label>
+        <input id="leader" type="text" maxlength="60" placeholder="First and last name" autocomplete="off">
         <div class="note">Not sure? Ask one of the housemates.</div>
         <div class="err">Please enter the house leader's name</div></div>
+      <div class="field" id="detail_box" data-need hidden><label for="leader_detail">Which suburb is the house in, or what is the house leader's phone number?</label>
+        <input id="leader_detail" type="text" maxlength="60" placeholder="Footscray or 0412 345 678" autocomplete="off">
+        <div class="note">We have more than one house leader with this name, so this helps us find the right one.</div>
+        <div class="err">Please enter the suburb or phone number</div></div>
       <div class="field" data-need="chips:gender"><span class="label">Is it a male or female house?</span>
         <div class="chips" data-name="gender"><button class="chip" type="button" value="Male">🚹 Male</button><button class="chip" type="button" value="Female">🚺 Female</button></div>
         <div class="err">Please choose one</div></div>
@@ -194,7 +194,7 @@
   <div class="step" data-title="Bond">
     <section>
       <div class="field total"><span>Your bond (2 months' rent)</span><b id="bond_amount"></b></div>
-      <div class="note">The bond covers damage and unpaid rent. You pay it to the rental agency, or to the house leader if there is no agency bond.</div>
+      <div class="note">The bond covers damage and unpaid rent. You pay it to the house leader.</div>
       <div class="field" data-need="chips:bond"><span class="label">How would you like to pay it?</span>
         <div class="chips list" data-name="bond"><button class="chip" type="button" value="full">All at once</button><button class="chip" type="button" value="plan">In smaller payments</button><button class="chip" type="button" value="info">I have a question first</button></div>
         <div class="err">Please choose one</div></div>
@@ -305,34 +305,29 @@
     return `${dollars(each)} every ${$("plan_per").value} from ${niceDate(from)} (${n} payment${n === 1 ? "" : "s"})`;
   }
 
-  // Our houses by zone, each under its leader's name. Until they arrive (or if
-  // they can't), the member types the name instead.
-  let houses = {};
-  const typing = () => $("house_box").hidden || $("house").value === "other";
-  const leader = () => typing() ? val("leader") : (houses[$("house").value] || {}).name || "";
-  function fillHouses(zones) {
-    houses = {};
-    const list = $("house"), option = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; return o; };
-    list.replaceChildren(option("", "Choose a name"), ...zones.map((z) => {
-      const g = document.createElement("optgroup"); g.label = z.name;
-      z.houses.forEach((h) => { houses[h.id] = { name: h.name, zone: z.name }; g.append(option(h.id, h.name)); });
-      return g;
-    }), option("other", "Not on this list"));
-    $("house_box").hidden = !zones.length;
-    $("leader_label").textContent = zones.length ? "Type the house leader's name" : "Who is the house leader there?";
-    update();
-  }
-  async function loadHouses() {
-    if (!tg || !tg.initData) return;
-    let reply = {};
+  // Ask the bot something small: {} if it can't be reached, so the form carries on.
+  async function ask(movein) {
+    if (!tg || !tg.initData) return {};
     try {
       const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" },
-                                   body: JSON.stringify({ initData: tg.initData, movein: { ask: "houses" }, from: start }) });
-      reply = await r.json();
-    } catch (e) { /* type the name instead */ }
+                                   body: JSON.stringify({ initData: tg.initData, movein, from: start }) });
+      return await r.json();
+    } catch (e) { return {}; }
+  }
+  // A link that no longer works is better found out now than after filling it all in.
+  async function checkLink() {
+    const reply = await ask({ ask: "open" });
     if (reply.stop) { show("😕", "You can't apply yet", reply.text); $("close").style.display = "block"; }
-    // Someone already past that question keeps the name they typed.
-    else if (reply.ok && reply.zones && !val("leader")) fillHouses(reply.zones);
+  }
+  // Two house leaders with the same name: the bot says so (never who they are),
+  // and the member is asked for the suburb or phone number.
+  let checkedName = "", sameName = false;
+  async function checkLeader() {
+    const name = val("leader");
+    if (name === checkedName) return;
+    const reply = await ask({ ask: "leader", leader: name });
+    checkedName = name; sameName = !!reply.more;
+    update();
   }
 
   const steps = [...document.querySelectorAll(".step")], LAST = steps.length - 1;
@@ -342,9 +337,7 @@
     $("not_yet").hidden = picked.confirmed !== "no";
     $("income_box").hidden = !picked.work.length;
     $("job_box").hidden = !hasJob();
-    $("leader_box").hidden = !typing();
-    const home = houses[$("house").value];
-    $("house_zone").textContent = home ? `${home.name}'s house, ${home.zone}` : "Houses are listed by zone. Not sure? Ask one of the housemates.";
+    $("detail_box").hidden = !sameName || val("leader") !== checkedName;
     const all = total();
     $("none_box").hidden = hasJob() || all > 0;
     $("total_box").hidden = all <= 0;
@@ -384,7 +377,7 @@
       .filter((p) => p[1]).map(([k, n]) => `${k} ${dollars(n)}`);
     const rows = {
       1: [["Name", d.name], ["Phone", d.phone], ["Group", d.group], ["Church house now", chip("moving_from")]],
-      2: [["House leader", d.leader + (d.house ? ` (${houses[d.house].zone})` : "")], ["House", d.gender], ["Move-in date", d.move_in && niceDate(d.move_in)], ["Reason", d.reason]],
+      2: [["House leader", d.leader + (d.leader_detail ? ` (${d.leader_detail})` : "")], ["House", d.gender], ["Move-in date", d.move_in && niceDate(d.move_in)], ["Reason", d.reason]],
       3: [["Rent", `${dollars(d.rent)} a month`], ["Work or study", work],
           ["Income", total() ? `${dollars(total())} a month` + (parts.length > 1 ? ` (${parts.join(", ")})` : "") : "None at the moment"]],
       4: [["Bond", dollars(bond())], ["Paying", d.plan || chip("bond")]].concat(d.question ? [["Question", d.question]] : []),
@@ -407,7 +400,7 @@
     const centrelink = monthly("centrelink"), family = monthly("family"), other = monthly("other");
     return {
       confirmed: picked.confirmed, moving_from: picked.moving_from, name: val("name"), phone: val("phone"),
-      group: val("group"), move_in: val("move_in"), leader: leader(), house: typing() ? null : Number($("house").value) || null, gender: picked.gender,
+      group: val("group"), move_in: val("move_in"), leader: val("leader"), leader_detail: $("detail_box").hidden ? "" : val("leader_detail"), gender: picked.gender,
       rent: monthly("rent"), reason: val("reason"),
       work: picked.work.concat(centrelink ? ["Receiving Centrelink"] : []),
       job: job(), centrelink, family, other, no_income: total() === 0 && $("no_income").checked,
@@ -421,7 +414,7 @@
     let first = null;
     step.querySelectorAll("[data-need]").forEach((f) => {
       if (f.closest("[hidden]")) { f.classList.remove("bad"); return; }
-      const need = f.dataset.need, box = f.querySelector("input, textarea, select"), typed = box ? box.value.trim() : "";
+      const need = f.dataset.need, box = f.querySelector("input, textarea"), typed = box ? box.value.trim() : "";
       const amount = (id, least) => !$(id).validity.badInput && Number(val(id)) >= 0 && monthly(id) >= least && monthly(id) <= 20000;
       let ok;
       if (need.startsWith("chips:")) ok = picked[need.slice(6)] !== undefined;
@@ -445,16 +438,28 @@
     return !first;
   }
 
-  function next() {
+  let moving = false;
+  async function next() {
     if (at === LAST) return send();
-    if (!check(steps[at])) return;
+    if (moving || !check(steps[at])) return;
+    if (steps[at].contains($("leader")) && val("leader") !== checkedName) {
+      moving = true;
+      $("send").disabled = true; if (tg) tg.MainButton.showProgress();
+      await checkLeader();
+      $("send").disabled = false; if (tg) tg.MainButton.hideProgress();
+      moving = false;
+      if (!$("detail_box").hidden && !val("leader_detail")) {
+        $("detail_box").scrollIntoView({ behavior: "smooth", block: "center" });
+        $("leader_detail").focus();
+        return;
+      }
+    }
     if (document.activeElement) document.activeElement.blur();
     go(fixing ? LAST : at + 1);
   }
   function prev() {
-    if ($("done").style.display === "block") return;
-    if (!fixing) return at && go(at - 1);
-    if (check(steps[at])) go(LAST);
+    if (moving || $("done").style.display === "block") return;
+    if (fixing) next(); else if (at) go(at - 1);
   }
 
   function show(icon, title, note) {
@@ -522,7 +527,7 @@
     tg.enableClosingConfirmation && tg.enableClosingConfirmation();
   }
   go(0);
-  loadHouses();
+  checkLink();
 </script>
 </body>
 </html>
