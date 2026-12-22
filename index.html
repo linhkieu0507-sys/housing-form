@@ -82,10 +82,17 @@
   .fixed { background: var(--bg); border-radius: 10px; padding: 11px 12px; }
   .rules { font-size: 14px; color: var(--hint); padding: 4px 4px 0; }
   .rules li { margin: 4px 0; }
-  #send { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 528px; margin: 0 auto; min-height: 50px;
+  #send, #send2 { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 528px; margin: 0 auto; min-height: 50px;
           border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-text); font: inherit;
           font-weight: 600; font-size: 17px; cursor: pointer; }
-  .tg #send { display: none; }           /* Telegram shows its own button at the bottom */
+  .tg #send, .tg #send2 { display: none; }           /* Telegram shows its own button at the bottom */
+  #review { display: none; }
+  #review .item { padding: 10px 0; border-top: 1px solid var(--line); }
+  #review .item:first-child { border-top: 0; }
+  #review .item b { display: block; font-size: 13px; font-weight: 400; color: var(--hint); }
+  #review .item span { overflow-wrap: anywhere; }
+  #review .btn { display: block; width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: var(--card);
+                 color: var(--text); font: inherit; font-weight: 600; font-size: 16px; cursor: pointer; }
   #done { display: none; text-align: center; padding: 60px 20px; }
   #done .icon { font-size: 52px; }
   #done .btn { display: block; width: 100%; max-width: 320px; margin: 14px auto 0; min-height: 48px; border: 0;
@@ -106,11 +113,11 @@
   <section>
     <h2>Contact</h2>
     <div class="field" data-need><label for="name">Name</label>
-      <input id="name" type="text" maxlength="60" autocomplete="name"><div class="err">Please enter a name</div></div>
+      <input id="name" type="text" maxlength="60" autocomplete="name"><div class="note" id="tg_note" style="display:none"></div><div class="err">Please enter a name</div></div>
     <div class="field" data-need><label for="group">Group / Dept</label>
-      <input id="group" type="text" maxlength="60"><div class="err">Please enter the group or department</div></div>
+      <input id="group" type="text" maxlength="60" placeholder="Your church group or department"><div class="err">Please enter the group or department</div></div>
     <div class="field" data-need><label for="phone">Phone</label>
-      <input id="phone" type="tel" maxlength="20" inputmode="tel" autocomplete="tel">
+      <input id="phone" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="e.g. 0412 345 678">
       <div class="note">Only shown in the group leaders' housing chat, never in the house leader chats.</div>
       <div class="err">Please enter a phone number (8 to 12 digits)</div></div>
   </section>
@@ -126,6 +133,7 @@
       <div class="err">Please choose a date, or tick Available now</div></div>
     <div class="field" data-need><label for="rent">Monthly rent</label>
       <div class="money"><span>$</span><input id="rent" type="number" inputmode="numeric" min="1" max="20000"></div>
+      <div class="note">For a whole month, not a week.</div><div class="note" data-weekly="rent"></div>
       <div class="err">Please enter the monthly rent</div></div>
     <div class="field"><span class="label">Bond</span><div class="fixed">2 months' rent</div></div>
     <div class="field" data-need data-chips="gender"><span class="label">Suitable for</span>
@@ -161,7 +169,7 @@
       <div class="err">Please choose a date, or tick As soon as possible</div></div>
     <div class="field" data-need><label for="budget">Monthly budget</label>
       <div class="money"><span>$</span><input id="budget" type="number" inputmode="numeric" min="1" max="20000"></div>
-      <div class="note" id="budget_note">The most they can pay a month.</div>
+      <div class="note" id="budget_note">The most they can pay for a whole month, not a week.</div><div class="note" data-weekly="budget"></div>
       <div class="err">Please enter the monthly budget</div></div>
     <div class="field" data-need data-chips="gender"><span class="label">Gender</span>
       <div class="chips" data-name="gender"><button class="chip" type="button" value="Male">🚹 Male</button><button class="chip" type="button" value="Female">🚺 Female</button></div>
@@ -184,6 +192,13 @@
 
   <ul class="rules" id="rules"></ul>
   <button id="send" type="button">Send</button>
+</main>
+
+<main id="review">
+  <header><div class="icon">👀</div><h1>Check your answers</h1><p>Is everything right? If not, tap Change my answers.</p></header>
+  <section id="answers"></section>
+  <button class="btn" id="change" type="button">✏️ Change my answers</button>
+  <button id="send2" type="button">Send</button>
 </main>
 
 <div id="done"><div class="icon" id="done_icon">✅</div><h1 id="done_title">Sent</h1><p class="note" id="done_note"></p>
@@ -215,19 +230,29 @@
   if (type === "search") {
     $("icon").textContent = "🔍"; $("title").textContent = "Search for Room";
     $("intro").textContent = toLeader
-      ? "Fill in your details. Once they're checked, they're posted in the Search for Room topic."
+      ? "Fill in your details. If every answer is right, they're posted in the Search for Room topic."
       : "Fill in the member's details. The bot posts it in the Search for Room topic for you.";
     if (toLeader) {   // the member fills it in themselves
       $("looking").textContent = "What you're looking for";
-      $("budget_note").textContent = "The most you can pay a month.";
+      $("budget_note").textContent = "The most you can pay for a whole month, not a week.";
     }
   }
   const rules = type === "room"
     ? ["Melbourne Church shared houses only", "Moving-In Approval Form before moving in", "The post is listed for 30 days"]
     : ["Posting doesn't guarantee a room", "Bond is 2 months' rent", "Moving-In Approval Form before moving in", "The post is listed for 30 days"];
   $("rules").innerHTML = "<b>Please note</b>" + rules.map((r) => `<li>${r}</li>`).join("");
-  const label = toLeader ? "Send for approval" : "Post it";
-  $("send").textContent = label;
+  const label = toLeader ? "Send" : "Post it";
+  $("send").textContent = "Next";
+  $("send2").textContent = label;
+
+  // Their name from Telegram, ready to change. Not when a leader fills in a member's form.
+  const me = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+  if (me && (type === "room" || toLeader)) {
+    $("name").value = [me.first_name, me.last_name].filter(Boolean).join(" ").slice(0, 60);
+    $("tg_note").textContent = "From your Telegram. Change it if it isn't your real name."
+      + (toLeader ? ` Your Telegram${me.username ? " (@" + me.username + ")" : ""} is shown on the post so leaders can message you.` : "");
+    $("tg_note").style.display = "block";
+  }
 
   // Tap-to-choose answers; tapping the chosen one again clears it.
   const picked = {};
@@ -267,20 +292,68 @@
     return d;
   }
 
+  // The same rules as webform.py (problems), which checks again when the form arrives.
+  const MIN_MONTHLY = 150, MAX_MONTHLY = 4000, MAX_DAYS_AHEAD = 183;
+  const JUNK = new Set(["na", "none", "nil", "no", "test", "testing", "idk", "dont know", "not sure", "unknown", "tbc",
+    "tba", "xxx", "asdf", "abc", "same", "name", "group", "suburb", "phone"]);
+  const plain = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").trim();
+  function isJunk(text, letters) {
+    const words = plain(text);
+    return JUNK.has(words) || (words.match(/\p{L}/gu) || []).length < letters || /^([\p{L}\p{N}])\1{2,}$/u.test(words);
+  }
+  function phoneOk(phone) {
+    let digits = phone.replace(/\D/g, "");
+    if (/(\d)\1{6}/.test(digits) || /[A-Za-z]/.test(phone)) return false;
+    const overseas = phone.trim().startsWith("+") || digits.startsWith("00");
+    if (digits.startsWith("00")) digits = digits.slice(2);
+    if (/^(?:610?|0)[23478]\d{8}$/.test(digits)) return true;
+    return overseas && !digits.startsWith("61") && digits.length >= 8 && digits.length <= 15;
+  }
+  const day = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const today = day(new Date());
+  const lastDay = (() => { const d = new Date(); d.setDate(d.getDate() + MAX_DAYS_AHEAD); return day(d); })();
+  ["available", "move_in"].forEach((id) => { if ($(id)) { $(id).min = today; $(id).max = lastDay; } });
+
+  // What's wrong with an answer, or "" if it's fine.
+  function wrong(id) {
+    const v = val(id);
+    if (id === "name") return isJunk(v, 2) ? "Please enter a real name" : "";
+    if (id === "group") return !plain(v) || JUNK.has(plain(v)) ? "Please enter the church group or department" : "";
+    if (id === "phone") return phoneOk(v) ? "" : "Please enter an Australian number like 0412 345 678, or an overseas one starting with +";
+    if (id === "suburb" || id === "suburbs") return isJunk(v, 3) ? "Please enter a suburb, like Footscray" : "";
+    if (id === "available" || id === "move_in") {
+      if ($(id + "_now").checked) return "";
+      if (!v) return id === "available" ? "Please choose a date, or tick Available now" : "Please choose a date, or tick As soon as possible";
+      if (v < today) return "This date has passed";
+      return v > lastDay ? "Please choose a date in the next 6 months" : "";
+    }
+    if (id === "rent" || id === "budget") {
+      const n = Math.round(Number(v));
+      if (!v || !(n > 0)) return "Please enter an amount";
+      if (n < MIN_MONTHLY) return `$${n} is too low for a month. If it's a weekly amount, enter $${Math.round(n * 52 / 12)}`;
+      return n > MAX_MONTHLY ? `$${n} is too high for a month` : "";
+    }
+    return "";
+  }
+  function mark(field, text) {
+    field.classList.toggle("bad", !!text);
+    if (text) field.querySelector(".err").textContent = text;
+  }
+  // Told as soon as they leave a box, not only at the end.
+  document.querySelectorAll("[data-need] input:not([type=checkbox])").forEach((el) =>
+    el.addEventListener("change", () => el.value.trim() && mark(el.closest(".field"), wrong(el.id))));
+  document.querySelectorAll("[data-weekly]").forEach((note) => $(note.dataset.weekly).addEventListener("input", () => {
+    const n = Number(val(note.dataset.weekly));
+    note.textContent = n > 0 ? `That's about $${Math.round(n * 12 / 52)} a week.` : "";
+  }));
+
   function check(d) {
     let first = null;
-    document.querySelectorAll("[data-need]").forEach((f) => {
-      let ok;
-      if (f.dataset.chips) ok = !!d[f.dataset.chips];
-      else if (f.dataset.date) ok = !!d.when;
-      else {
-        const input = f.querySelector("input");
-        ok = !!input.value.trim();
-        if (ok && input.id === "phone") ok = /^\d{8,12}$/.test(input.value.replace(/\D/g, ""));
-        if (ok && input.type === "number") ok = Number(input.value) > 0;
-      }
-      f.classList.toggle("bad", !ok);
-      if (!ok && !first) first = f;
+    document.querySelectorAll("#form [data-need]").forEach((f) => {
+      const text = f.dataset.chips ? (d[f.dataset.chips] ? "" : "Please choose one")
+        : wrong(f.dataset.date || f.querySelector("input").id);
+      mark(f, text);
+      if (text && !first) first = f;
     });
     if (first) {
       first.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -289,8 +362,39 @@
     return !first;
   }
 
+  // Every answer on one screen before it goes.
+  let reviewing = false;
+  function review(on) {
+    reviewing = on;
+    $("form").style.display = on ? "none" : "block"; $("review").style.display = on ? "block" : "none";
+    if (on) {
+      $("answers").replaceChildren();
+      document.querySelectorAll("#form .field").forEach((f) => {
+        const title = f.querySelector("label, .label"), chips = f.querySelector(".chips");
+        const input = f.querySelector("input:not([type=checkbox]), textarea"), tick = f.querySelector("input[type=checkbox]");
+        let text = "";
+        if (chips) { const c = f.querySelector(".chip[aria-pressed=true]"); text = c ? c.textContent : ""; }
+        else if (tick && tick.checked) text = tick.parentElement.textContent.trim();
+        else if (input && input.type === "date" && input.value)
+          text = new Date(input.value + "T12:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+        else if (input && input.value.trim()) text = f.querySelector(".money") ? `$${Math.round(Number(input.value))} a month` : input.value.trim();
+        if (!text) return;
+        const item = document.createElement("div"), b = document.createElement("b"), span = document.createElement("span");
+        item.className = "item"; b.textContent = title ? title.textContent : "Anything else"; span.textContent = text;
+        item.append(b, span); $("answers").append(item);
+      });
+    }
+    if (tg) {
+      tg.MainButton.setText(on ? label : "Next");
+      if (tg.BackButton) on ? tg.BackButton.show() : tg.BackButton.hide();
+    }
+    window.scrollTo(0, 0);
+  }
+  $("change").addEventListener("click", () => review(false));
+
   function show(icon, title, note) {
-    $("form").style.display = "none"; $("done").style.display = "block";
+    $("form").style.display = $("review").style.display = "none"; $("done").style.display = "block";
+    if (tg && tg.BackButton) tg.BackButton.hide();
     $("done_icon").textContent = icon; $("done_title").textContent = title; $("done_note").textContent = note;
     if (tg) tg.MainButton.hide();
     window.scrollTo(0, 0);
@@ -299,7 +403,9 @@
   let sending = false;
   async function send() {
     const d = collect();
-    if (sending || !check(d)) return;
+    if (sending) return;
+    if (!check(d)) { if (reviewing) review(false); return; }
+    if (!reviewing) { review(true); return; }
     if (oneTap) {
       sending = true;
       tg.MainButton.showProgress(); tg.MainButton.disable();
@@ -316,7 +422,7 @@
       if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(reply.ok ? "success" : "error");
       if (reply.ok) {
         tg.disableClosingConfirmation && tg.disableClosingConfirmation();
-        show("✅", toLeader ? "Sent for approval" : "Posted!", reply.text);
+        show("✅", /^Sent for approval/.test(reply.text || "") ? "Sent for approval" : "Posted!", reply.text);
         if (reply.link) { $("view").style.display = "block"; $("view").onclick = () => tg.openTelegramLink(reply.link); }
         $("close").style.display = "block";
       } else {
@@ -334,13 +440,16 @@
 
   $("close").addEventListener("click", () => tg && tg.close());
   $("back").addEventListener("click", () => {
-    $("done").style.display = "none"; $("form").style.display = "block"; $("back").style.display = "none";
+    $("done").style.display = "none"; $("back").style.display = "none";
+    review(false);
     if (tg) tg.MainButton.show();
   });
 
   $("send").addEventListener("click", send);
+  $("send2").addEventListener("click", send);
   if (tg) {
-    tg.MainButton.setText(label);
+    tg.MainButton.setText("Next");
+    if (tg.BackButton) tg.BackButton.onClick(() => review(false));
     tg.MainButton.onClick(send);
     tg.MainButton.show();
     tg.enableClosingConfirmation && tg.enableClosingConfirmation();
