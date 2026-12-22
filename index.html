@@ -118,7 +118,6 @@
       <input id="group" type="text" maxlength="60" placeholder="Your church group or department"><div class="err">Please enter the group or department</div></div>
     <div class="field" data-need><label for="phone">Phone</label>
       <input id="phone" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="e.g. 0412 345 678">
-      <div class="note">Only shown in the group leaders' housing chat, never in the house leader chats.</div>
       <div class="err">Please enter a phone number (8 to 12 digits)</div></div>
   </section>
 
@@ -238,12 +237,14 @@
     }
   }
   const rules = type === "room"
-    ? ["Melbourne Church shared houses only", "Moving-In Approval Form before moving in", "The post is listed for 30 days"]
-    : ["Posting doesn't guarantee a room", "Bond is 2 months' rent", "Moving-In Approval Form before moving in", "The post is listed for 30 days"];
+    ? ["Melbourne Church shared houses only", "Anyone interested in moving in must fill out the Move-In Application Form and be approved before they can move in", "The post is listed for 30 days and will be deleted after"]
+    : ["Posting doesn't guarantee a room", "Bond is 2 months' rent", "Anyone interested in moving in must fill out the Move-In Application Form and be approved before they can move in", "The post is listed for 30 days and will be deleted after"];
   $("rules").innerHTML = "<b>Please note</b>" + rules.map((r) => `<li>${r}</li>`).join("");
   const label = toLeader ? "Send" : "Post it";
   $("send").textContent = "Next";
   $("send2").textContent = label;
+
+  if (type === "search" && !toLeader) $("group").placeholder = "Their church group or department";
 
   // Their name from Telegram, ready to change. Not when a leader fills in a member's form.
   const me = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
